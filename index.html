@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Calcul-TT — Calculatrice de pointage satellite</title>
+<title>Calculatrice spatiale — Pointage satellite</title>
 <style>
   /* ============ Thème spatial sombre ============ */
   :root {
@@ -142,9 +142,13 @@
     font-size: .8rem; color: var(--texte-doux); margin-top: 4px;
     text-transform: uppercase; letter-spacing: 1px;
   }
-  .visualisations { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-  @media (max-width: 700px) { .visualisations { grid-template-columns: 1fr; } }
+  .visualisations { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-top: 18px; }
   .visualisations svg { width: 100%; height: auto; display: block; }
+  .synthese {
+    margin-top: 14px; background: #0a1128; border: 1px solid var(--bordure);
+    border-radius: 10px; padding: 12px 16px; font-size: .92rem;
+    white-space: pre-line; color: var(--texte);
+  }
   .legende-visu { text-align: center; color: var(--texte-doux); font-size: .85rem; margin-top: 6px; }
 
   /* ============ Jeu ============ */
@@ -179,7 +183,7 @@
 <body>
 
 <header>
-  <h1>🛰️ Calcul-TT</h1>
+  <h1>🛰️ Calculatrice spatiale</h1>
   <p>Calculatrice de pointage satellite pour stations terrestres — temps de transit, azimut &amp; élévation</p>
 </header>
 
@@ -302,59 +306,67 @@
     <p id="resumePosition" class="legende-visu">Station : —</p>
     <div class="resultats" id="cartesResultats">
       <div class="carte-resultat"><div class="icone">📏</div><div class="valeur" id="resDistance">—</div><div class="etiquette">Distance oblique</div></div>
-      <div class="carte-resultat"><div class="icone">⏱️</div><div class="valeur" id="resTemps">—</div><div class="valeur secondaire" id="resTempsMicro">—</div><div class="etiquette">Transit aller simple</div></div>
-      <div class="carte-resultat"><div class="icone">🔁</div><div class="valeur" id="resTempsAR">—</div><div class="etiquette">Transit aller-retour</div></div>
-      <div class="carte-resultat"><div class="icone">🧭</div><div class="valeur" id="resAzimut">—</div><div class="valeur secondaire" id="resAzimutMag">—</div><div class="etiquette">Azimut (nord vrai)</div></div>
-      <div class="carte-resultat"><div class="icone">📈</div><div class="valeur" id="resElevation">—</div><div class="etiquette">Élévation</div></div>
+      <div class="carte-resultat"><div class="icone">⏱️</div><div class="valeur" id="resTemps">—</div><div class="valeur secondaire" id="resTempsSecondaire">—</div><div class="etiquette">Temps de transit (aller)</div></div>
+      <div class="carte-resultat"><div class="icone">🧭</div><div class="valeur" id="resAzEl">—</div><div class="valeur secondaire" id="resAzElSecondaire">—</div><div class="etiquette">Azimut / Élévation</div></div>
     </div>
+    <div class="synthese" id="synthese">—</div>
 
     <div class="visualisations">
+      <!-- Plot du ciel : azimut (angle) et élévation (rayon) combinés en un seul dessin -->
       <div class="carte">
-        <h2>🧭 Rose des vents — azimut</h2>
-        <svg id="roseVents" viewBox="0 0 200 200" role="img" aria-label="Rose des vents indiquant l'azimut">
-          <circle cx="100" cy="100" r="92" fill="#0a1128" stroke="#26336b" stroke-width="2"/>
-          <circle cx="100" cy="100" r="70" fill="none" stroke="#1b2650" stroke-width="1"/>
-          <g id="graduationsRose"></g>
-          <g font-size="13" font-weight="700" fill="#9aa7d4" text-anchor="middle">
-            <text x="100" y="22">N</text>
-            <text x="184" y="105">E</text>
-            <text x="100" y="190">S</text>
-            <text x="16" y="105">O</text>
+        <h2>🌌 Ciel de la station — AZ + EL</h2>
+        <svg id="plotCiel" viewBox="0 0 240 240" role="img" aria-label="Plot du ciel combinant azimut et élévation">
+          <circle cx="120" cy="120" r="100" fill="#0a1128" stroke="#26336b" stroke-width="2"/>
+          <g id="graduationsCiel"></g>
+          <g font-size="12" font-weight="700" fill="#9aa7d4" text-anchor="middle">
+            <text x="120" y="14">N</text>
+            <text x="232" y="124">E</text>
+            <text x="120" y="237">S</text>
+            <text x="8" y="124">O</text>
           </g>
-          <!-- Aiguille de l'azimut -->
-          <g id="aiguilleAzimut" transform="rotate(0 100 100)">
-            <polygon points="100,28 108,100 100,112 92,100" fill="#4dd0ff"/>
-            <polygon points="100,172 108,100 100,88 92,100" fill="#26336b"/>
-          </g>
-          <circle cx="100" cy="100" r="6" fill="#4dd0ff"/>
-          <text id="texteAzimutRose" x="100" y="135" font-size="11" fill="#e6ecff" text-anchor="middle">—</text>
+          <line id="ligneCiel" x1="120" y1="120" x2="120" y2="20" stroke="#4dd0ff" stroke-width="1" stroke-dasharray="4 3"/>
+          <circle id="pointCiel" cx="120" cy="20" r="7" fill="#ffb84d"/>
+          <text id="texteCiel" x="120" y="152" font-size="11" fill="#e6ecff" text-anchor="middle">—</text>
+          <circle cx="120" cy="120" r="3" fill="#4dd0ff"/>
         </svg>
-        <p class="legende-visu">L'aiguille bleue indique la direction du satellite (azimut nord vrai)</p>
+        <p class="legende-visu">Centre = zénith (EL 90°), bord = horizon (EL 0°) ; l'angle donne l'azimut, le rayon l'élévation</p>
       </div>
 
+      <!-- Carte de la Terre : implantation de la station + point sous-satellite -->
       <div class="carte">
-        <h2>🏔️ Profil d'élévation</h2>
-        <svg id="profilElevation" viewBox="0 0 400 210" role="img" aria-label="Profil montrant l'angle d'élévation">
-          <line x1="10" y1="160" x2="390" y2="160" stroke="#26336b" stroke-width="2"/>
-          <text x="380" y="152" font-size="11" fill="#9aa7d4" text-anchor="end">horizon</text>
-          <!-- Station -->
-          <g>
-            <polygon points="52,160 62,142 72,160" fill="#4dd0ff"/>
-            <circle cx="62" cy="138" r="4" fill="#e6ecff"/>
-            <text x="62" y="178" font-size="11" fill="#9aa7d4" text-anchor="middle">station</text>
-          </g>
-          <!-- Arc d'élévation + satellite -->
-          <g id="groupeElevation">
-            <path id="arcElevation" d="" fill="none" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <text id="texteElevation" x="150" y="120" font-size="12" fill="#ffb84d">—</text>
-            <g id="iconeSatellite">
-              <line id="ligneSat" x1="62" y1="138" x2="300" y2="40" stroke="#4dd0ff" stroke-width="1.5"/>
-              <circle id="cercleSat" cx="300" cy="40" r="7" fill="#ffb84d"/>
-              <text x="300" y="24" font-size="11" fill="#ffb84d" text-anchor="middle">🛰</text>
-            </g>
-          </g>
+        <h2>🗺️ Implantation sur la Terre</h2>
+        <svg id="carteTerre" viewBox="0 0 420 300" role="img" aria-label="Carte de la Terre avec la station et le satellite">
+          <defs>
+            <clipPath id="clipTerre"><circle cx="140" cy="150" r="110"/></clipPath>
+          </defs>
+          <circle cx="140" cy="150" r="110" fill="#0d2b52" stroke="#26336b" stroke-width="2"/>
+          <g id="graticuleTerre" clip-path="url(#clipTerre)" stroke="#1b2650" stroke-width="1"></g>
+          <line x1="30" y1="150" x2="250" y2="150" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="252" y="144" font-size="10" fill="#4dd0ff">orbite géostationnaire (équateur)</text>
+          <line id="ligneVisee" x1="140" y1="150" x2="140" y2="150" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <circle id="pointStation" cx="140" cy="150" r="5" fill="#ff5d7a"/>
+          <text id="texteStation" x="140" y="130" font-size="10" fill="#ff5d7a" text-anchor="middle">station</text>
+          <circle id="pointSatelliteCarte" cx="140" cy="150" r="6" fill="#ffb84d"/>
+          <text id="texteSatelliteCarte" x="140" y="170" font-size="10" fill="#ffb84d" text-anchor="middle">🛰</text>
         </svg>
-        <p class="legende-visu">Angle au-dessus de l'horizon vers le satellite</p>
+        <p class="legende-visu">Station à ses coordonnées géographiques ; satellite sur l'axe géostationnaire (équateur, à sa longitude)</p>
+      </div>
+
+      <!-- Vue orbitale depuis le pôle Nord : Terre + anneau géostationnaire -->
+      <div class="carte">
+        <h2>🛰️ Vue orbitale (pôle Nord)</h2>
+        <svg id="vueOrbitale" viewBox="0 0 300 300" role="img" aria-label="Vue du pôle Nord : Terre, orbite géostationnaire et satellite">
+          <circle cx="150" cy="150" r="120" fill="none" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <text x="150" y="24" font-size="10" fill="#4dd0ff" text-anchor="middle">orbite géostationnaire (échelle réduite)</text>
+          <circle cx="150" cy="150" r="45" fill="#0d2b52" stroke="#26336b" stroke-width="2"/>
+          <line x1="105" y1="150" x2="195" y2="150" stroke="#1b2650" stroke-width="1"/>
+          <ellipse cx="150" cy="150" rx="20" ry="45" fill="none" stroke="#1b2650" stroke-width="1"/>
+          <line id="ligneViseeOrbite" x1="150" y1="150" x2="150" y2="30" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <circle id="pointStationOrbite" cx="150" cy="150" r="4" fill="#ff5d7a"/>
+          <circle id="pointSatelliteOrbite" cx="150" cy="30" r="6" fill="#ffb84d"/>
+          <text id="texteSatelliteOrbite" x="150" y="18" font-size="10" fill="#ffb84d" text-anchor="middle">🛰</text>
+        </svg>
+        <p class="legende-visu">Satellite sur l'anneau géostationnaire à sa longitude ; station projetée sur le globe</p>
       </div>
     </div>
   </section>
@@ -610,28 +622,55 @@ function calculerPointage(latDeg, lonDeg, sat) {
 }
 
 /* ===================== AFFICHAGE DES RÉSULTATS ===================== */
-function mettreAJourVisualisations(resultat) {
-  // Rose des vents : rotation de l'aiguille selon l'azimut
-  $("aiguilleAzimut").setAttribute("transform", `rotate(${resultat.azimutDeg} 100 100)`);
-  $("texteAzimutRose").textContent = `${arrondir(resultat.azimutDeg, 1)}°`;
+function mettreAJourVisualisations(resultat, position, sat) {
+  // --- Plot du ciel : azimut en angle (depuis le nord), élévation en rayon ---
+  const az = deg2rad(resultat.azimutDeg);
+  const rCiel = ((90 - resultat.elevationDeg) / 90) * 100; // 0° = bord, 90° = centre
+  const px = 120 + rCiel * Math.sin(az);
+  const py = 120 - rCiel * Math.cos(az);
+  $("pointCiel").setAttribute("cx", px);
+  $("pointCiel").setAttribute("cy", py);
+  $("ligneCiel").setAttribute("x2", px);
+  $("ligneCiel").setAttribute("y2", py);
+  $("texteCiel").textContent = `AZ ${arrondir(resultat.azimutDeg, 1)}° · EL ${arrondir(resultat.elevationDeg, 1)}°`;
 
-  // Profil d'élévation : position du satellite le long du rayon à l'angle d'élévation
-  const el = deg2rad(resultat.elevationDeg);
-  const cx = 62, cy = 138, longueur = 238;
-  const sx = cx + Math.cos(el) * longueur;
-  const sy = cy - Math.sin(el) * longueur;
-  $("ligneSat").setAttribute("x2", sx);
-  $("ligneSat").setAttribute("y2", sy);
-  $("cercleSat").setAttribute("cx", sx);
-  $("cercleSat").setAttribute("cy", sy);
-  // Arc de l'angle d'élévation (rayon 60 px autour de la station)
-  const arcR = 60;
-  const ax = cx + Math.cos(el) * arcR;
-  const ay = cy - Math.sin(el) * arcR;
-  $("arcElevation").setAttribute("d", `M ${cx + arcR} ${cy} A ${arcR} ${arcR} 0 0 0 ${ax} ${ay}`);
-  $("texteElevation").textContent = `élévation ${arrondir(resultat.elevationDeg, 1)}°`;
-  $("texteElevation").setAttribute("x", cx + 70);
-  $("texteElevation").setAttribute("y", cy - 18);
+  // --- Carte de la Terre : projection équirectangulaire, station + point sous-satellite ---
+  const cxT = 140, cyT = 150, RT = 110;
+  const sx = cxT + RT * deg2rad(position.lon);
+  const sy = cyT - RT * deg2rad(position.lat);
+  const satX = cxT + RT * deg2rad(sat.longitudeDeg); // le satellite géostationnaire est sur l'équateur
+  $("pointStation").setAttribute("cx", sx);
+  $("pointStation").setAttribute("cy", sy);
+  $("texteStation").setAttribute("x", sx);
+  $("texteStation").setAttribute("y", sy - 10);
+  $("pointSatelliteCarte").setAttribute("cx", satX);
+  $("pointSatelliteCarte").setAttribute("cy", cyT);
+  $("texteSatelliteCarte").setAttribute("x", satX);
+  $("texteSatelliteCarte").setAttribute("y", cyT + 20);
+  $("ligneVisee").setAttribute("x1", sx);
+  $("ligneVisee").setAttribute("y1", sy);
+  $("ligneVisee").setAttribute("x2", satX);
+  $("ligneVisee").setAttribute("y2", cyT);
+
+  // --- Vue orbitale (pôle Nord) : satellite sur l'anneau GEO, station sur le globe ---
+  const cxO = 150, cyO = 150;
+  const satA = deg2rad(sat.longitudeDeg);
+  const satOX = cxO + 120 * Math.cos(satA);
+  const satOY = cyO - 120 * Math.sin(satA);
+  const rStation = 45 * (90 - position.lat) / 90; // colatitude linéaire depuis le pôle
+  const stA = deg2rad(position.lon);
+  const stOX = cxO + rStation * Math.cos(stA);
+  const stOY = cyO - rStation * Math.sin(stA);
+  $("pointSatelliteOrbite").setAttribute("cx", satOX);
+  $("pointSatelliteOrbite").setAttribute("cy", satOY);
+  $("texteSatelliteOrbite").setAttribute("x", satOX);
+  $("texteSatelliteOrbite").setAttribute("y", satOY - 10);
+  $("pointStationOrbite").setAttribute("cx", stOX);
+  $("pointStationOrbite").setAttribute("cy", stOY);
+  $("ligneViseeOrbite").setAttribute("x1", stOX);
+  $("ligneViseeOrbite").setAttribute("y1", stOY);
+  $("ligneViseeOrbite").setAttribute("x2", satOX);
+  $("ligneViseeOrbite").setAttribute("y2", satOY);
 }
 
 function calculer() {
@@ -654,13 +693,18 @@ function calculer() {
   const val = (id, texte) => { $(id).textContent = sousHorizon ? "—" : texte; };
   val("resDistance", `${arrondir(resultat.distanceKm, 2)} km`);
   val("resTemps", `${arrondir(resultat.tempsAllerS * 1000, 3)} ms`);
-  val("resTempsMicro", `${arrondir(resultat.tempsAllerS * 1e6, 1)} µs`);
-  val("resTempsAR", `${arrondir(resultat.tempsAllerS * 2000, 3)} ms`);
-  val("resAzimut", `${arrondir(resultat.azimutDeg, 2)}°`);
-  val("resAzimutMag", sousHorizon ? "—" : `magnétique : ${arrondir(azimutMag, 2)}°`);
-  val("resElevation", `${arrondir(resultat.elevationDeg, 2)}°`);
+  val("resTempsSecondaire", `aller-retour : ${arrondir(resultat.tempsAllerS * 2000, 3)} ms · ${arrondir(resultat.tempsAllerS * 1e6, 1)} µs`);
+  val("resAzEl", `AZ ${arrondir(resultat.azimutDeg, 2)}° · EL ${arrondir(resultat.elevationDeg, 2)}°`);
+  val("resAzElSecondaire", `azimut magnétique : ${arrondir(azimutMag, 2)}°`);
 
-  if (!sousHorizon) mettreAJourVisualisations(resultat);
+  // Synthèse regroupant TT et AZ-EL de la station
+  $("synthese").textContent = sousHorizon
+    ? `Synthèse — Station ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)} → ${sat.nom} : satellite sous l'horizon, pointage impossible depuis cette position.`
+    : `Synthèse — Station ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)} → ${sat.nom} (sous-satellite ${arrondir(sat.longitudeDeg, 2)}° E)
+TT aller simple : ${arrondir(resultat.tempsAllerS * 1000, 3)} ms (${arrondir(resultat.tempsAllerS * 1e6, 1)} µs) — aller-retour : ${arrondir(resultat.tempsAllerS * 2000, 3)} ms
+AZ ${arrondir(resultat.azimutDeg, 2)}° nord vrai (magnétique ${arrondir(azimutMag, 2)}°) · EL ${arrondir(resultat.elevationDeg, 2)}° · distance ${arrondir(resultat.distanceKm, 2)} km`;
+
+  if (!sousHorizon) mettreAJourVisualisations(resultat, position, sat);
 }
 
 /* Copie d'un résumé texte formaté dans le presse-papiers */
@@ -742,20 +786,42 @@ document.querySelectorAll("#panneau-calculateur input, #panneau-calculateur sele
 $("btnCalculer").addEventListener("click", calculer);
 $("btnCopier").addEventListener("click", copierResultats);
 
-/* Graduations de la rose des vents (tous les 30°) */
-(function dessinerGraduations() {
-  const g = $("graduationsRose");
+/* Graticules du plot du ciel (AZ/EL) et de la carte de la Terre */
+(function dessinerGraticules() {
   const ns = "http://www.w3.org/2000/svg";
+  // Plot du ciel : cercles d'élévation 60°/30° + rayons d'azimut tous les 30°
+  const gCiel = $("graduationsCiel");
+  [100 / 3, (2 * 100) / 3].forEach((r) => {
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", 120); c.setAttribute("cy", 120); c.setAttribute("r", r);
+    c.setAttribute("fill", "none"); c.setAttribute("stroke", "#1b2650");
+    gCiel.appendChild(c);
+  });
   for (let a = 0; a < 360; a += 30) {
     const r = deg2rad(a);
-    const x1 = 100 + Math.sin(r) * 84, y1 = 100 - Math.cos(r) * 84;
-    const x2 = 100 + Math.sin(r) * 92, y2 = 100 - Math.cos(r) * 92;
-    const ligne = document.createElementNS(ns, "line");
-    ligne.setAttribute("x1", x1); ligne.setAttribute("y1", y1);
-    ligne.setAttribute("x2", x2); ligne.setAttribute("y2", y2);
-    ligne.setAttribute("stroke", a % 90 === 0 ? "#4dd0ff" : "#26336b");
-    ligne.setAttribute("stroke-width", a % 90 === 0 ? "2" : "1");
-    g.appendChild(ligne);
+    const l = document.createElementNS(ns, "line");
+    l.setAttribute("x1", 120); l.setAttribute("y1", 120);
+    l.setAttribute("x2", 120 + Math.sin(r) * 100); l.setAttribute("y2", 120 - Math.cos(r) * 100);
+    l.setAttribute("stroke", a % 90 === 0 ? "#4dd0ff" : "#26336b");
+    l.setAttribute("stroke-width", a % 90 === 0 ? "1.5" : "1");
+    gCiel.appendChild(l);
+  }
+  // Carte de la Terre : méridiens et parallèles tous les 30° (projection équirectangulaire)
+  const gTerre = $("graticuleTerre");
+  const cxT = 140, cyT = 150, RT = 110;
+  for (let lon = -150; lon <= 150; lon += 30) {
+    const l = document.createElementNS(ns, "line");
+    const x = cxT + RT * deg2rad(lon);
+    l.setAttribute("x1", x); l.setAttribute("y1", cyT - RT);
+    l.setAttribute("x2", x); l.setAttribute("y2", cyT + RT);
+    gTerre.appendChild(l);
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const l = document.createElementNS(ns, "line");
+    const y = cyT - RT * deg2rad(lat);
+    l.setAttribute("x1", cxT - RT); l.setAttribute("y1", y);
+    l.setAttribute("x2", cxT + RT); l.setAttribute("y2", y);
+    gTerre.appendChild(l);
   }
 })();
 
