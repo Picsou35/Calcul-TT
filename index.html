@@ -350,7 +350,7 @@
           <rect x="0" y="0" width="720" height="360" fill="#081226"/>
           <g id="graticuleTerre" stroke="#1b2650" stroke-width="1"></g>
           <g id="continents" fill="#1d4a7a" stroke="#4dd0ff" stroke-width="0.6" stroke-opacity="0.5"></g>
-          <rect id="zoneCouverture" x="240" y="0" width="240" height="360" rx="8" fill="rgba(77,208,255,0.10)" stroke="rgba(77,208,255,0.55)" stroke-width="1.5" stroke-dasharray="8 5"/>
+          <rect id="zoneCouverture" x="90" y="100" width="540" height="160" rx="8" fill="rgba(77,208,255,0.10)" stroke="rgba(77,208,255,0.55)" stroke-width="1.5" stroke-dasharray="8 5"/>
           <text id="texteCouverture" x="360" y="32" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.8">zone de couverture du satellite (~1/3 du globe)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
@@ -728,10 +728,11 @@ function mettreAJourVisualisations(position, sat) {
   $("ligneVisee").setAttribute("x2", satX);
   $("ligneVisee").setAttribute("y2", satY);
 
-  // --- Zone de couverture : rectangle format portrait de 1/3 du planisphère, centré sous le satellite ---
-  // 240 px × 360 px = 86 400 px² = 1/3 de 720×360 (120° de large × 180° de haut, plein hauteur)
-  const largeurCouverture = 240;
-  const hauteurCouverture = 360;
+  // --- Zone de couverture : rectangle de 1/3 du planisphère, centré sous le satellite ---
+  // 540 px × 160 px = 86 400 px² = 1/3 de 720×360 (270° de large × 80° de haut) :
+  // le haut du rectangle reste à 40° N, au sud du Groenland (~60° N)
+  const largeurCouverture = 540;
+  const hauteurCouverture = 160;
   $("zoneCouverture").setAttribute("x", satX - largeurCouverture / 2);
   $("zoneCouverture").setAttribute("y", satY - hauteurCouverture / 2);
   $("zoneCouverture").setAttribute("width", largeurCouverture);
