@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculatrice spatiale — Pointage satellite</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛰️%3C/text%3E%3C/svg%3E">
 <style>
   /* ============ Thème spatial sombre ============ */
   :root {
@@ -158,6 +159,17 @@
   .visualisations { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-top: 18px; }
   .visualisations svg { width: 100%; height: auto; display: block; }
   .legende-visu { text-align: center; color: var(--texte-doux); font-size: .85rem; margin-top: 6px; }
+  .transcription {
+    margin-top: 12px; background: #0a1128; border: 1px solid var(--bordure);
+    border-radius: 10px; padding: 10px 14px; font-size: .85rem; color: var(--texte-doux);
+  }
+  .transcription h3 { margin: 0 0 6px; font-size: .85rem; color: var(--accent); letter-spacing: .5px; }
+  .transcription p { margin: 2px 0; }
+  .pied {
+    display: flex; justify-content: center; gap: 18px; flex-wrap: wrap;
+    text-align: center; color: var(--texte-doux); opacity: .5;
+    font-size: .78rem; padding: 18px 16px 26px;
+  }
 
   /* ============ Jeu ============ */
   .zone-jeu { text-align: center; }
@@ -192,7 +204,7 @@
 
 <header class="banniere">
   <div class="banniere-texte">
-    <h1>🛰️ Calculatrice spatiale</h1>
+    <h1>Calculatrice spatiale</h1>
     <p>Pointage satellite pour stations terrestres — temps de transit, azimut &amp; élévation</p>
   </div>
 </header>
@@ -273,6 +285,13 @@
         </div>
       </div>
 
+      <div class="transcription" id="blocTranscription">
+        <h3>🔄 Transcription de la position</h3>
+        <p id="transcrDec">Décimale (WGS84) : —</p>
+        <p id="transcrDMS">DMS : —</p>
+        <p id="transcrUTM">UTM : —</p>
+      </div>
+
       <div class="message-erreur" id="messageErreur"></div>
     </section>
 
@@ -348,7 +367,7 @@
   <section class="carte zone-jeu">
     <h2>🧹 Space Cleaner</h2>
     <p class="aide-jeu">Déplace le satellite avec les <b>flèches du clavier</b> (← → pour tourner sur l'orbite, ↑ ↓ pour changer d'orbite).
-    Attrape les <b>débris spatiaux</b> ✨ et évite les <b>épaves de satellites</b> 🛰️💥 — tout accélère de plus en plus vite pendant 60 secondes !</p>
+    Attrape les <b>débris spatiaux</b> ✨ (ils apparaissent entre les orbites du satellite) et évite les <b>épaves de satellites</b> 🛰️💥 — tout accélère de plus en plus vite pendant 60 secondes !</p>
     <div class="hud-jeu">
       <span>⏱️ Temps : <b id="hudTemps">60</b> s</span>
       <span>✨ Débris : <b id="hudScore">0</b></span>
@@ -365,6 +384,12 @@
       <button class="secondaire" id="btnMail" style="align-self:flex-end">📧 Envoyer le résultat par mail</button>
     </div>
     <p class="aide-jeu">La carte envoyée contient votre nom, votre score et le record — via votre client mail (lien mailto, aucun serveur, aucun envoi réseau).</p>
+    <div style="margin-top:12px">
+      <img id="apercuCarte" alt="Carte image de fin de partie" style="display:none;max-width:340px;border:1px solid var(--bordure);border-radius:10px">
+      <div class="boutons" style="justify-content:center">
+        <a class="secondaire" id="lienCarte" download="carte-space-cleaner.png" style="display:none;text-decoration:none">💾 Télécharger la carte image de fin de partie</a>
+      </div>
+    </div>
     <div class="controles-tactiles" id="controlesTactiles">
       <button class="haut" data-touche="ArrowUp">▲</button>
       <button class="gauche" data-touche="ArrowLeft">◀</button>
@@ -373,6 +398,11 @@
     </div>
   </section>
 </main>
+
+<footer class="pied">
+  <span>Calculatrice spatiale — v.1</span>
+  <span>Conception par Picon's</span>
+</footer>
 
 <script>
 "use strict";
@@ -418,6 +448,16 @@ function coefficientsKruger() {
   const n2 = n * n, n3 = n2 * n, n4 = n3 * n, n5 = n4 * n, n6 = n5 * n;
   // A : rayon « rectifiant » de l'ellipsoïde
   const A = (WGS84_A / (1 + n)) * (1 + n2 / 4 + n4 / 64 + n6 / 256);
+  // Coefficients alpha (conversion latitude conforme → coordonnées TM directes)
+  const alpha = [
+    0,
+    n / 2 - (2 / 3) * n2 + (5 / 16) * n3 + (41 / 180) * n4 - (127 / 288) * n5 + (7891 / 37800) * n6,
+    (13 / 48) * n2 - (3 / 5) * n3 + (557 / 1260) * n4 + (281 / 630) * n5 - (1983433 / 1935360) * n6,
+    (61 / 240) * n3 - (103 / 140) * n4 + (15061 / 26880) * n5 + (167603 / 181440) * n6,
+    (49561 / 161280) * n4 - (179 / 168) * n5 + (6601661 / 7257600) * n6,
+    (34729 / 80640) * n5 - (3418889 / 1995840) * n6,
+    (212378941 / 319334400) * n6
+  ];
   // Coefficients bêta (conversion coordonnées planes → latitude conforme)
   const beta = [
     0,
@@ -428,7 +468,7 @@ function coefficientsKruger() {
     (4583 / 161280) * n5 - (108847 / 3991680) * n6,
     (20648693 / 638668800) * n6
   ];
-  return { A, beta };
+  return { A, alpha, beta };
 }
 
 /* Convertit Easting/Northing UTM en latitude/longitude WGS84 (degrés). */
@@ -461,6 +501,57 @@ function utmVersLatLon(zone, easting, northing, hemisphere) {
     sinPhi = Math.tanh(psi + e * Math.atanh(e * sinPhi));
   }
   return { lat: rad2deg(Math.asin(sinPhi)), lon };
+}
+
+/* Lettre de bande UTM selon la latitude (bandes de 8°, de C à X) */
+function bandeUtm(latDeg) {
+  const lettres = "CDEFGHJKLMNPQRSTUVWX";
+  const i = Math.min(19, Math.max(0, Math.floor((latDeg + 80) / 8)));
+  return lettres[i];
+}
+
+/* Conversion WGS84 → UTM (série de Krüger directe) : renvoie zone, bande, E, N, hémisphère */
+function latLonVersUtm(latDeg, lonDeg) {
+  const { A, alpha } = coefficientsKruger();
+  const zone = Math.floor((lonDeg + 180) / 6) + 1;
+  const lon0 = (zone - 1) * 6 - 180 + 3;
+  const phi = deg2rad(latDeg);
+  const e = Math.sqrt(WGS84_F * (2 - WGS84_F));
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - e * Math.atanh(e * Math.sin(phi))); // tan χ (latitude conforme)
+  const dl = deg2rad(lonDeg - lon0);
+  const ksi = Math.atan2(t, Math.cos(dl));
+  const eta = Math.atanh(Math.sin(dl) / Math.hypot(1, t));
+  let ksiP = ksi, etaP = eta;
+  for (let j = 1; j <= 6; j++) {
+    ksiP += alpha[j] * Math.sin(2 * j * ksi) * Math.cosh(2 * j * eta);
+    etaP += alpha[j] * Math.cos(2 * j * ksi) * Math.sinh(2 * j * eta);
+  }
+  const hemi = latDeg >= 0 ? "N" : "S";
+  return {
+    zone,
+    bande: bandeUtm(latDeg),
+    easting: UTM_K0 * A * etaP + UTM_FAUX_EASTING,
+    northing: UTM_K0 * A * ksiP + (hemi === "S" ? UTM_FAUX_NORTHING_SUD : 0),
+    hemi
+  };
+}
+
+/* Formate un angle en degrés/minutes/secondes avec hémisphère (N/S) ou orientation (E/O) */
+function formatageDMS(v, estLatitude) {
+  const suffixe = estLatitude ? (v < 0 ? "S" : "N") : (v < 0 ? "O" : "E");
+  const a = Math.abs(v);
+  const d = Math.floor(a);
+  const m = Math.floor((a - d) * 60);
+  const s = ((a - d) * 60 - m) * 60;
+  return `${d}° ${m}' ${s.toFixed(2)}" ${suffixe}`;
+}
+
+/* Met à jour la transcription de la position dans les trois formats (décimal, DMS, UTM) */
+function mettreAJourTranscription(position) {
+  const utm = latLonVersUtm(position.lat, position.lon);
+  $("transcrDec").textContent = `Décimale (WGS84) : ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)}`;
+  $("transcrDMS").textContent = `DMS : ${formatageDMS(position.lat, true)} , ${formatageDMS(position.lon, false)}`;
+  $("transcrUTM").textContent = `UTM : zone ${utm.zone}${utm.bande} — E ${utm.easting.toFixed(1)} m, N ${utm.northing.toFixed(1)} m (hémisphère ${utm.hemi === "N" ? "Nord" : "Sud"})`;
 }
 
 /* Conversion degrés/minutes/secondes → degrés décimaux (signe porté par les degrés) */
@@ -624,6 +715,7 @@ function mettreAJourVisualisations(resultat, position, sat) {
 
 function calculer() {
   const position = lirePositionStation();
+  if (position) mettreAJourTranscription(position); // transcription croisée des coordonnées
   const sat = position ? lireSatellite() : null;
   if (!position || !sat) return;
 
@@ -793,7 +885,8 @@ const jeu = {
   dernierTemps: 0,
   touches: {},
   largeur: 720,
-  hauteur: 450
+  hauteur: 450,
+  captureFin: null // capture PNG de l'écran de fin de partie
 };
 
 /* Dimensionne le canvas selon la largeur disponible (écran retina géré) */
@@ -838,16 +931,12 @@ function lancerPartie() {
   requestAnimationFrame(boucleJeu);
 }
 
-/* Fait apparaître un débris à une position aléatoire (hors de la Terre) */
+/* Fait apparaître un débris entre les orbites atteignables par le satellite */
 function spawnDebris() {
   const c = centreCanvas();
-  let x, y, ok = false;
-  while (!ok) {
-    x = 20 + Math.random() * (jeu.largeur - 40);
-    y = 20 + Math.random() * (jeu.hauteur - 40);
-    ok = Math.hypot(x - c.x, y - c.y) > 70;
-  }
-  jeu.debris.push({ x, y, r: 6, phase: Math.random() * Math.PI * 2 });
+  const r = jeu.orbiteMin + Math.random() * (jeu.orbiteMax - jeu.orbiteMin);
+  const a = Math.random() * Math.PI * 2;
+  jeu.debris.push({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, r: 6, phase: Math.random() * Math.PI * 2 });
 }
 
 /* Fait apparaître une épave de satellite qui traverse l'écran (de plus en plus vite) */
@@ -1055,6 +1144,12 @@ function finirPartie(gagne, message) {
   }
   mettreAJourHud();
   dessinerMessageFin(jeu.ctx, message, gagne ? "#5dffa0" : "#ff5d7a");
+  // Capture de l'écran de fin de partie en PNG : affiché et téléchargeable comme carte image
+  jeu.captureFin = jeu.canvas.toDataURL("image/png");
+  $("apercuCarte").src = jeu.captureFin;
+  $("apercuCarte").style.display = "block";
+  $("lienCarte").href = jeu.captureFin;
+  $("lienCarte").style.display = "inline-block";
   $("btnJouer").textContent = "▶ Rejouer";
 }
 
@@ -1106,7 +1201,9 @@ function envoyerParMail() {
     "  Pointage :",
     ...pointage.split("\n").map((l) => "  " + l),
     "--------------------------------------------------",
-    "  Carte générée hors ligne (fichier autonome)."
+    "  Carte générée hors ligne (fichier autonome).",
+    "  Image de fin de partie : à joindre en PNG (bouton 💾),",
+    "  un lien mailto ne peut pas embarquer de pièce jointe."
   ].join("\n");
   const sujet = encodeURIComponent(`Résultat Space Cleaner — ${nom} — ${jeu.score} débris`);
   const corps = encodeURIComponent(carte);
