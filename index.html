@@ -360,7 +360,7 @@
               <stop offset="100%" stop-color="rgba(77,208,255,0.02)"/>
             </radialGradient>
           </defs>
-          <path id="zoneCouverture" d="" fill="url(#degradeCouverture)" stroke="rgba(77,208,255,0.5)" stroke-width="1" stroke-dasharray="6 4"/>
+          <ellipse id="zoneCouverture" cx="360" cy="180" rx="264" ry="163" fill="url(#degradeCouverture)" stroke="rgba(77,208,255,0.5)" stroke-width="1" stroke-dasharray="6 4"/>
           <text id="texteCouverture" x="360" y="166" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.85">zone de couverture du satellite (élévation ≥ 0°)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
@@ -739,21 +739,16 @@ function mettreAJourVisualisations(position, sat) {
   $("ligneVisee").setAttribute("x2", satX);
   $("ligneVisee").setAttribute("y2", satY);
 
-  // --- Zone de couverture = limite d'horizon du satellite (élévation = 0°) ---
-  // Depuis l'orbite géostationnaire, le satellite reste visible dans le chapeau
-  // d'angle au centre γ = arccos(Re/rs) (~81,3° pour un GEO) autour du point sous-satellite.
+  // --- Zone de couverture : ellipse centrée sous le satellite (élévation ≥ 0°) ---
+  // Hauteur = chapeau d'horizon γ = arccos(Re/rs) (~81,3° pour un GEO) ;
+  // largeur allongée horizontalement (ratio ~1,6 comme les empreintes I-4).
   const gamma = Math.acos(RAYON_TERRE_KM / sat.rayonKm);
-  const contour = [];
-  for (let phi = -gamma; phi <= gamma; phi += 2) { // côté est
-    const dl = Math.acos(Math.min(1, Math.cos(gamma) / Math.cos(phi)));
-    contour.push([sat.longitudeDeg + dl, (phi * 180) / Math.PI]);
-  }
-  for (let phi = gamma; phi >= -gamma; phi -= 2) { // côté ouest
-    const dl = Math.acos(Math.min(1, Math.cos(gamma) / Math.cos(phi)));
-    contour.push([sat.longitudeDeg - dl, (phi * 180) / Math.PI]);
-  }
-  $("zoneCouverture").setAttribute("d",
-    contour.map(([lon, lat], i) => `${i === 0 ? "M" : "L"} ${projX(lon).toFixed(1)} ${projY(lat).toFixed(1)}`).join(" ") + " Z");
+  const demiHauteur = gamma * 2;          // px (2 px/°)
+  const demiLargeur = demiHauteur * 1.625; // ellipse allongée, ratio ~1,6
+  $("zoneCouverture").setAttribute("cx", satX);
+  $("zoneCouverture").setAttribute("cy", satY);
+  $("zoneCouverture").setAttribute("rx", demiLargeur);
+  $("zoneCouverture").setAttribute("ry", demiHauteur);
   $("texteCouverture").setAttribute("x", satX);
   $("texteCouverture").setAttribute("y", satY - 14);
 }
