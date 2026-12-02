@@ -159,6 +159,9 @@
   .visualisations { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-top: 18px; }
   .visualisations svg { width: 100%; height: auto; display: block; }
   #carteTerre { cursor: crosshair; user-select: none; }
+  /* Plein écran du panneau de jeu */
+  .carte:fullscreen { overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .carte:fullscreen #canvasJeu { max-width: min(96vw, 1100px); }
   .legende-visu { text-align: center; color: var(--texte-doux); font-size: .85rem; margin-top: 6px; }
   .transcription {
     margin-top: 12px; background: #0a1128; border: 1px solid var(--bordure);
@@ -381,6 +384,7 @@
     <canvas id="canvasJeu" width="720" height="450"></canvas>
     <div class="boutons" style="justify-content:center">
       <button class="action" id="btnJouer">▶ Lancer une partie</button>
+      <button class="secondaire" id="btnPleinEcran">⛶ Plein écran</button>
     </div>
     <div class="ligne-champs" style="max-width:480px;margin:14px auto 0">
       <label class="champ">Votre nom (pour la carte de résultat)
@@ -1147,11 +1151,17 @@ function dessinerOrbites(ctx) {
 function dessinerMessageFin(ctx, texte, couleur) {
   ctx.fillStyle = "rgba(4, 6, 15, .78)";
   ctx.fillRect(0, 0, jeu.largeur, jeu.hauteur);
+  const lignes = texte.split("\n");
+  const ligneResultat = lignes[lignes.length - 1];   // nom + score, affiché en clair
+  const lignesMessage = lignes.slice(0, -1);
+  ctx.textAlign = "center";
   ctx.fillStyle = couleur;
   ctx.font = "bold 22px 'Segoe UI', sans-serif";
-  ctx.textAlign = "center";
-  const lignes = texte.split("\n");
-  lignes.forEach((l, i) => ctx.fillText(l, jeu.largeur / 2, jeu.hauteur / 2 - 10 + i * 30));
+  lignesMessage.forEach((l, i) => ctx.fillText(l, jeu.largeur / 2, jeu.hauteur / 2 - 40 + i * 30));
+  // Nom du joueur et résultat bien visibles sous le message (Houston, etc.)
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 26px 'Segoe UI', sans-serif";
+  ctx.fillText(ligneResultat, jeu.largeur / 2, jeu.hauteur / 2 + 42);
 }
 
 /* Boucle principale du jeu (requestAnimationFrame) */
@@ -1233,13 +1243,15 @@ function boucleJeu(temps) {
 
 function finirPartie(gagne, message) {
   jeu.enCours = false;
+  // Ligne de résultat ajoutée sous le message : nom du joueur + score en clair
+  const ligneResultat = `${jeu.nom || "Joueur"} — Score : ${jeu.score} débris · Record : ${jeu.record}`;
   // Meilleur score sauvegardé en localStorage
   if (jeu.score > jeu.record) {
     jeu.record = jeu.score;
     localStorage.setItem("spaceCleanerRecord", String(jeu.record));
   }
   mettreAJourHud();
-  dessinerMessageFin(jeu.ctx, message, gagne ? "#5dffa0" : "#ff5d7a");
+  dessinerMessageFin(jeu.ctx, message + "\n" + ligneResultat, gagne ? "#5dffa0" : "#ff5d7a");
   // Capture de l'écran de fin de partie en PNG : affiché et téléchargeable comme carte image
   jeu.captureFin = jeu.canvas.toDataURL("image/png");
   $("apercuCarte").src = jeu.captureFin;
@@ -1295,6 +1307,20 @@ function envoyerParMail() {
   window.location.href = `mailto:?subject=${sujet}&body=${corps}`;
 }
 $("btnMail").addEventListener("click", envoyerParMail);
+
+/* ===================== MODE PLEIN ÉCRAN DU JEU ===================== */
+const panneauJeuCarte = document.querySelector("#panneau-jeu .carte");
+$("btnPleinEcran").addEventListener("click", () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if (panneauJeuCarte.requestFullscreen) {
+    panneauJeuCarte.requestFullscreen();
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  $("btnPleinEcran").textContent = document.fullscreenElement ? "✕ Quitter le plein écran" : "⛶ Plein écran";
+  if (!jeu.enCours) initialiserCanvasJeu(); // réajuste la taille du canvas hors partie
+});
 window.addEventListener("resize", () => { if (!jeu.enCours) initialiserCanvasJeu(); });
 
 /* ===================== INITIALISATION ===================== */
