@@ -158,6 +158,7 @@
   }
   .visualisations { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; margin-top: 18px; }
   .visualisations svg { width: 100%; height: auto; display: block; }
+  #carteTerre { cursor: crosshair; user-select: none; }
   .legende-visu { text-align: center; color: var(--texte-doux); font-size: .85rem; margin-top: 6px; }
   .transcription {
     margin-top: 12px; background: #0a1128; border: 1px solid var(--bordure);
@@ -302,6 +303,8 @@
         <select id="choixSat">
           <option value="SYR 4A" selected>SYR 4A — 45,5° E</option>
           <option value="SYR 4B">SYR 4B — 6,5° O</option>
+          <option value="ATHENA-FIDUS">ATHENA-FIDUS — 38° E</option>
+          <option value="SICRAL 2">SICRAL 2 — 12° E</option>
           <option value="personnalise">Personnalisé…</option>
         </select>
       </label>
@@ -347,6 +350,8 @@
           <rect x="0" y="0" width="720" height="360" fill="#081226"/>
           <g id="graticuleTerre" stroke="#1b2650" stroke-width="1"></g>
           <g id="continents" fill="#1d4a7a" stroke="#4dd0ff" stroke-width="0.6" stroke-opacity="0.5"></g>
+          <circle id="zoneCouverture" cx="360" cy="180" r="141" fill="rgba(77,208,255,0.10)" stroke="rgba(77,208,255,0.55)" stroke-width="1.5" stroke-dasharray="8 5"/>
+          <text id="texteCouverture" x="360" y="32" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.8">zone de couverture du satellite (~1/3 du globe)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
           <line id="ligneVisee" x1="360" y1="180" x2="360" y2="180" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
@@ -354,6 +359,7 @@
           <text id="texteStation" x="360" y="168" font-size="11" fill="#ff5d7a" text-anchor="middle">station</text>
           <circle id="pointSatelliteCarte" cx="360" cy="180" r="6" fill="#ffb84d"/>
           <text id="texteSatelliteCarte" x="360" y="197" font-size="11" fill="#ffb84d" text-anchor="middle">🛰</text>
+          <text x="8" y="352" font-size="10" fill="#9aa7d4">Cliquer-glisser sur la carte pour déplacer la station</text>
         </svg>
       </div>
 
@@ -382,7 +388,7 @@
       </label>
       <button class="secondaire" id="btnMail" style="align-self:flex-end">📧 Envoyer le résultat par mail</button>
     </div>
-    <p class="aide-jeu">La carte envoyée contient votre nom, votre score et le record — via votre client mail (lien mailto, aucun serveur, aucun envoi réseau).</p>
+    <p class="aide-jeu" id="msgNom" style="display:none;color:var(--danger)">⚠️ Entrez votre nom avant de lancer la partie.</p>
     <div style="margin-top:12px">
       <img id="apercuCarte" alt="Carte image de fin de partie" style="display:none;max-width:340px;border:1px solid var(--bordure);border-radius:10px">
       <div class="boutons" style="justify-content:center">
@@ -412,8 +418,10 @@
    degrés Est (négatif = Ouest), altitude au-dessus du sol en km.
    ===================================================================== */
 const SAT_LIST = {
-  "SYR 4A":      { nom: "SYR 4A", longitudeSousSatelliteDeg:  45.5, altitudeKm: 35786 },
-  "SYR 4B":      { nom: "SYR 4B", longitudeSousSatelliteDeg:  -6.5, altitudeKm: 35786 },
+  "SYR 4A":      { nom: "SYR 4A",      longitudeSousSatelliteDeg:  45.5, altitudeKm: 35786 },
+  "SYR 4B":      { nom: "SYR 4B",      longitudeSousSatelliteDeg:  -6.5, altitudeKm: 35786 },
+  "ATHENA-FIDUS":{ nom: "ATHENA-FIDUS", longitudeSousSatelliteDeg:  38.0, altitudeKm: 35786 }, // position nominale usuelle 38° E
+  "SICRAL 2":    { nom: "SICRAL 2",    longitudeSousSatelliteDeg:  12.0, altitudeKm: 35786 }, // position nominale usuelle 12° E
   "personnalise":{ nom: "Personnalisé", longitudeSousSatelliteDeg: 0, altitudeKm: 35786 } // valeurs par défaut du mode perso
 };
 
@@ -533,6 +541,15 @@ function latLonVersUtm(latDeg, lonDeg) {
     northing: UTM_K0 * A * ksiP + (hemi === "S" ? UTM_FAUX_NORTHING_SUD : 0),
     hemi
   };
+}
+
+/* Décompose un angle décimal en degrés/minutes/secondes (pour remplir les champs DMS) */
+function degresVersDMS(v) {
+  const a = Math.abs(v);
+  const d = Math.floor(a);
+  const m = Math.floor((a - d) * 60);
+  const s = ((a - d) * 60 - m) * 60;
+  return { signe: v < 0 ? -1 : 1, d, m, s };
 }
 
 /* Formate un angle en degrés/minutes/secondes avec hémisphère (N/S) ou orientation (E/O) */
@@ -690,7 +707,7 @@ function calculerPointage(latDeg, lonDeg, sat) {
 }
 
 /* ===================== AFFICHAGE DES RÉSULTATS ===================== */
-function mettreAJourVisualisations(resultat, position, sat) {
+function mettreAJourVisualisations(position, sat) {
   // --- Planisphère : projection équirectangulaire (x = lon, y = -lat), station + point sous-satellite ---
   const projX = (lon) => (lon + 180) * 2;  // 720 px pour 360°
   const projY = (lat) => (90 - lat) * 2;    // 360 px pour 180°
@@ -710,6 +727,14 @@ function mettreAJourVisualisations(resultat, position, sat) {
   $("ligneVisee").setAttribute("y1", sy);
   $("ligneVisee").setAttribute("x2", satX);
   $("ligneVisee").setAttribute("y2", satY);
+
+  // --- Zone de couverture : cercle d'environ 70,5° autour du point sous-satellite (~1/3 de la surface du globe) ---
+  const rayonCouverture = 141; // 70,5° × 2 px/°
+  $("zoneCouverture").setAttribute("cx", satX);
+  $("zoneCouverture").setAttribute("cy", satY);
+  $("zoneCouverture").setAttribute("r", rayonCouverture);
+  $("texteCouverture").setAttribute("x", satX);
+  $("texteCouverture").setAttribute("y", satY - rayonCouverture - 6);
 }
 
 function calculer() {
@@ -737,7 +762,7 @@ function calculer() {
   val("resAzEl", `AZ ${arrondir(resultat.azimutDeg, 2)}° · EL ${arrondir(resultat.elevationDeg, 2)}°`);
   val("resAzElSecondaire", `azimut magnétique : ${arrondir(azimutMag, 2)}°`);
 
-  if (!sousHorizon) mettreAJourVisualisations(resultat, position, sat);
+  mettreAJourVisualisations(position, sat);
 }
 
 /* Copie d'un résumé texte formaté dans le presse-papiers */
@@ -778,6 +803,53 @@ async function copierResultats() {
   }
   setTimeout(() => { $("btnCopier").textContent = "📋 Copier les résultats"; }, 2000);
 }
+
+/* ===================== DÉPLACEMENT DE LA STATION À LA SOURIS (planisphère) ===================== */
+const carteTerreSvg = $("carteTerre");
+let glisserStation = false;
+// Convertit un événement pointeur sur le planisphère en coordonnées géographiques
+function positionDepuisPlanisphere(e) {
+  const rect = carteTerreSvg.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 720;
+  const y = ((e.clientY - rect.top) / rect.height) * 360;
+  return {
+    lat: Math.min(90, Math.max(-90, 90 - y / 2)),
+    lon: Math.min(180, Math.max(-180, x / 2 - 180))
+  };
+}
+// Écrit la position dans les champs du mode de saisie actif, puis recalcule tout
+function appliquerPositionStation(lat, lon) {
+  const mode = document.querySelector('input[name="modeSaisie"]:checked').value;
+  if (mode === "utm") {
+    const u = latLonVersUtm(lat, lon);
+    $("utmZone").value = u.zone;
+    $("utmBande").value = u.bande;
+    $("utmE").value = u.easting.toFixed(1);
+    $("utmN").value = u.northing.toFixed(1);
+    $("utmHemi").value = u.hemi;
+  } else if ($("modeDMS").checked) {
+    const fLat = degresVersDMS(lat), fLon = degresVersDMS(lon);
+    $("latD").value = fLat.signe * fLat.d; $("latM").value = fLat.m; $("latS").value = fLat.s.toFixed(2);
+    $("lonD").value = fLon.signe * fLon.d; $("lonM").value = fLon.m; $("lonS").value = fLon.s.toFixed(2);
+  } else {
+    $("latDec").value = lat.toFixed(4);
+    $("lonDec").value = lon.toFixed(4);
+  }
+  calculer();
+}
+carteTerreSvg.addEventListener("pointerdown", (e) => {
+  glisserStation = true;
+  carteTerreSvg.setPointerCapture(e.pointerId);
+  const p = positionDepuisPlanisphere(e);
+  appliquerPositionStation(p.lat, p.lon);
+});
+carteTerreSvg.addEventListener("pointermove", (e) => {
+  if (!glisserStation) return;
+  const p = positionDepuisPlanisphere(e);
+  appliquerPositionStation(p.lat, p.lon);
+});
+carteTerreSvg.addEventListener("pointerup", () => { glisserStation = false; });
+carteTerreSvg.addEventListener("pointercancel", () => { glisserStation = false; });
 
 /* ===================== ONGLETS ===================== */
 document.querySelectorAll(".onglet").forEach((bouton) => {
@@ -885,7 +957,8 @@ const jeu = {
   touches: {},
   largeur: 720,
   hauteur: 450,
-  captureFin: null // capture PNG de l'écran de fin de partie
+  captureFin: null, // capture PNG de l'écran de fin de partie
+  nom: ""            // nom du joueur saisi avant la partie
 };
 
 /* Dimensionne le canvas selon la largeur disponible (écran retina géré) */
@@ -918,6 +991,15 @@ function positionSatellite() {
 }
 
 function lancerPartie() {
+  // Le nom est demandé avant de lancer la partie
+  const nom = $("nomJoueur").value.trim();
+  if (!nom) {
+    $("msgNom").style.display = "block";
+    $("nomJoueur").focus();
+    return;
+  }
+  $("msgNom").style.display = "none";
+  jeu.nom = nom;
   jeu.enCours = true;
   jeu.tempsRestant = 60;
   jeu.score = 0;
@@ -1124,6 +1206,17 @@ function boucleJeu(temps) {
   // --- Rendu de la scène ---
   const ctx = jeu.ctx;
   ctx.clearRect(0, 0, jeu.largeur, jeu.hauteur);
+  // Barre d'infos en haut du canvas : nom du joueur, temps restant, score
+  ctx.fillStyle = "rgba(4, 6, 15, .55)";
+  ctx.fillRect(0, 0, jeu.largeur, 26);
+  ctx.font = "13px 'Segoe UI', sans-serif";
+  ctx.fillStyle = "#e6ecff";
+  ctx.textAlign = "left";
+  ctx.fillText(`Joueur : ${jeu.nom}`, 10, 17);
+  ctx.textAlign = "center";
+  ctx.fillText(`⏱ ${Math.ceil(jeu.tempsRestant)} s`, jeu.largeur / 2, 17);
+  ctx.textAlign = "right";
+  ctx.fillText(`✨ ${jeu.score}`, jeu.largeur - 10, 17);
   dessinerEtoiles(ctx, temps);
   dessinerOrbites(ctx);
   dessinerTerre(ctx);
@@ -1178,27 +1271,16 @@ $("btnJouer").addEventListener("click", lancerPartie);
 function envoyerParMail() {
   const nom = $("nomJoueur").value.trim() || "Joueur anonyme";
   const date = new Date().toLocaleString("fr-FR");
-  // Résultats du pointage courants, si la saisie station est valide
-  const position = lirePositionStation();
-  const sat = position ? lireSatellite() : null;
-  let pointage = "Pointage indisponible (saisie station invalide).";
-  if (position && sat) {
-    const r = calculerPointage(position.lat, position.lon, sat);
-    pointage = r.elevationDeg < 0
-      ? "Satellite sous l'horizon, pointage impossible depuis cette position."
-      : `Station ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)} -> ${sat.nom} (sous-satellite ${arrondir(sat.longitudeDeg, 2)}° E)\nTT aller simple : ${arrondir(r.tempsAllerS * 1000, 3)} ms (${arrondir(r.tempsAllerS * 1e6, 1)} µs) — aller-retour : ${arrondir(r.tempsAllerS * 2000, 3)} ms\nAZ ${arrondir(r.azimutDeg, 2)}° nord vrai · EL ${arrondir(r.elevationDeg, 2)}° · distance ${arrondir(r.distanceKm, 2)} km`;
-  }
+  // Carte 100 % jeu : nom, date, score, record — rien d'autre
   const carte = [
     "--------------------------------------------------",
-    "  CALCULATRICE SPATIALE — CARTE DE RÉSULTAT",
+    "  SPACE CLEANER — CARTE DE RÉSULTAT",
     "--------------------------------------------------",
     `  Joueur : ${nom}`,
     `  Date   : ${date}`,
-    `  Score  : ${jeu.score} débris ramassés en 60 s`,
+    `  Score  : ${jeu.score} débris ramassés`,
     `  Record : ${jeu.record}`,
-    "",
-    "  Pointage :",
-    ...pointage.split("\n").map((l) => "  " + l),
+    `  Durée  : 60 s`,
     "--------------------------------------------------",
     "  Carte générée hors ligne (fichier autonome).",
     "  Image de fin de partie : à joindre en PNG (bouton 💾),",
