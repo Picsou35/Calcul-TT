@@ -359,7 +359,7 @@
               <stop offset="100%" stop-color="#4dd0ff" stop-opacity="0.24"/>
             </radialGradient>
           </defs>
-          <ellipse id="zoneCouverture" cx="360" cy="180" rx="180" ry="135" fill="url(#degradeCouverture)" stroke="#4dd0ff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <ellipse id="zoneCouverture" cx="360" cy="180" rx="180" ry="144" fill="url(#degradeCouverture)" stroke="#4dd0ff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text id="texteCouverture" x="360" y="166" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.85">zone de couverture du satellite (élévation ≥ 0°)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
@@ -740,8 +740,8 @@ function mettreAJourVisualisations(position, sat) {
 
   // --- Zone de couverture : ellipse centrée sous le satellite, symétrique haut/bas ---
   // Largeur : gauche 1/4 / droite 3/4 -> rx = 180 px (±90°)
-  // Hauteur : 3/4 vers le haut et 3/4 vers le bas -> ry = 0,75 × 180 = 135 px (haut 1/8, bas 7/8)
-  const demiHauteur = 135; // px (±67,5°, quasiment jusqu'en haut et en bas du planisphère 720×360)
+  // Hauteur : 8/10 vers le haut et 8/10 vers le bas -> ry = 0,8 × 180 = 144 px (haut 1/10, bas 9/10)
+  const demiHauteur = 144; // px (±72°, quasiment jusqu'en haut et en bas du planisphère 720×360)
   const demiLargeur = 180; // px (±90° en longitude)
   $("zoneCouverture").setAttribute("cx", satX);
   $("zoneCouverture").setAttribute("cy", satY);
