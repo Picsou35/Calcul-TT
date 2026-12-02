@@ -314,7 +314,7 @@
     <div class="visualisations">
       <!-- Plot du ciel : azimut (angle) et élévation (rayon) combinés en un seul dessin -->
       <div class="carte">
-        <h2>🌌 Ciel de la station — AZ + EL</h2>
+        <h2>📡 Pointage de l'antenne — Azimut / Élévation</h2>
         <svg id="plotCiel" viewBox="0 0 240 240" role="img" aria-label="Plot du ciel combinant azimut et élévation">
           <circle cx="120" cy="120" r="100" fill="#0a1128" stroke="#26336b" stroke-width="2"/>
           <g id="graduationsCiel"></g>
@@ -329,45 +329,27 @@
           <text id="texteCiel" x="120" y="152" font-size="11" fill="#e6ecff" text-anchor="middle">—</text>
           <circle cx="120" cy="120" r="3" fill="#4dd0ff"/>
         </svg>
-        <p class="legende-visu">Centre = zénith (EL 90°), bord = horizon (EL 0°) ; l'angle donne l'azimut, le rayon l'élévation</p>
+        <p class="legende-visu">Azimut et élévation de l'antenne : l'angle donne l'azimut (nord vrai), le rayon l'élévation (centre = zénith 90°, bord = horizon 0°)</p>
       </div>
 
-      <!-- Carte de la Terre : implantation de la station + point sous-satellite -->
+      <!-- Planisphère : implantation de la station + point sous-satellite -->
       <div class="carte">
         <h2>🗺️ Implantation sur la Terre</h2>
-        <svg id="carteTerre" viewBox="0 0 420 300" role="img" aria-label="Carte de la Terre avec la station et le satellite">
-          <defs>
-            <clipPath id="clipTerre"><circle cx="140" cy="150" r="110"/></clipPath>
-          </defs>
-          <circle cx="140" cy="150" r="110" fill="#0d2b52" stroke="#26336b" stroke-width="2"/>
-          <g id="graticuleTerre" clip-path="url(#clipTerre)" stroke="#1b2650" stroke-width="1"></g>
-          <line x1="30" y1="150" x2="250" y2="150" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
-          <text x="252" y="144" font-size="10" fill="#4dd0ff">orbite géostationnaire (équateur)</text>
-          <line id="ligneVisee" x1="140" y1="150" x2="140" y2="150" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
-          <circle id="pointStation" cx="140" cy="150" r="5" fill="#ff5d7a"/>
-          <text id="texteStation" x="140" y="130" font-size="10" fill="#ff5d7a" text-anchor="middle">station</text>
-          <circle id="pointSatelliteCarte" cx="140" cy="150" r="6" fill="#ffb84d"/>
-          <text id="texteSatelliteCarte" x="140" y="170" font-size="10" fill="#ffb84d" text-anchor="middle">🛰</text>
+        <svg id="carteTerre" viewBox="0 0 720 360" role="img" aria-label="Planisphère avec la station et le satellite">
+          <rect x="0" y="0" width="720" height="360" fill="#081226"/>
+          <g id="graticuleTerre" stroke="#1b2650" stroke-width="1"></g>
+          <g id="continents" fill="#1d4a7a" stroke="#4dd0ff" stroke-width="0.6" stroke-opacity="0.5"></g>
+          <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
+          <line id="ligneVisee" x1="360" y1="180" x2="360" y2="180" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <circle id="pointStation" cx="360" cy="180" r="5" fill="#ff5d7a"/>
+          <text id="texteStation" x="360" y="168" font-size="11" fill="#ff5d7a" text-anchor="middle">station</text>
+          <circle id="pointSatelliteCarte" cx="360" cy="180" r="6" fill="#ffb84d"/>
+          <text id="texteSatelliteCarte" x="360" y="197" font-size="11" fill="#ffb84d" text-anchor="middle">🛰</text>
         </svg>
-        <p class="legende-visu">Station à ses coordonnées géographiques ; satellite sur l'axe géostationnaire (équateur, à sa longitude)</p>
+        <p class="legende-visu">Planisphère (projection équirectangulaire) : station à ses coordonnées géographiques ; satellite sur l'axe géostationnaire (équateur, à sa longitude)</p>
       </div>
 
-      <!-- Vue orbitale depuis le pôle Nord : Terre + anneau géostationnaire -->
-      <div class="carte">
-        <h2>🛰️ Vue orbitale (pôle Nord)</h2>
-        <svg id="vueOrbitale" viewBox="0 0 300 300" role="img" aria-label="Vue du pôle Nord : Terre, orbite géostationnaire et satellite">
-          <circle cx="150" cy="150" r="120" fill="none" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 5"/>
-          <text x="150" y="24" font-size="10" fill="#4dd0ff" text-anchor="middle">orbite géostationnaire (échelle réduite)</text>
-          <circle cx="150" cy="150" r="45" fill="#0d2b52" stroke="#26336b" stroke-width="2"/>
-          <line x1="105" y1="150" x2="195" y2="150" stroke="#1b2650" stroke-width="1"/>
-          <ellipse cx="150" cy="150" rx="20" ry="45" fill="none" stroke="#1b2650" stroke-width="1"/>
-          <line id="ligneViseeOrbite" x1="150" y1="150" x2="150" y2="30" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
-          <circle id="pointStationOrbite" cx="150" cy="150" r="4" fill="#ff5d7a"/>
-          <circle id="pointSatelliteOrbite" cx="150" cy="30" r="6" fill="#ffb84d"/>
-          <text id="texteSatelliteOrbite" x="150" y="18" font-size="10" fill="#ffb84d" text-anchor="middle">🛰</text>
-        </svg>
-        <p class="legende-visu">Satellite sur l'anneau géostationnaire à sa longitude ; station projetée sur le globe</p>
-      </div>
     </div>
   </section>
 </main>
@@ -377,7 +359,7 @@
   <section class="carte zone-jeu">
     <h2>🧹 Space Cleaner</h2>
     <p class="aide-jeu">Déplace le satellite avec les <b>flèches du clavier</b> (← → pour tourner sur l'orbite, ↑ ↓ pour changer d'orbite).
-    Attrape les <b>débris</b> ✨ et évite les <b>astéroïdes</b> ☄️ pendant 60 secondes !</p>
+    Attrape les <b>débris spatiaux</b> ✨ et évite les <b>épaves de satellites</b> 🛰️💥 — tout accélère de plus en plus vite pendant 60 secondes !</p>
     <div class="hud-jeu">
       <span>⏱️ Temps : <b id="hudTemps">60</b> s</span>
       <span>✨ Débris : <b id="hudScore">0</b></span>
@@ -634,43 +616,25 @@ function mettreAJourVisualisations(resultat, position, sat) {
   $("ligneCiel").setAttribute("y2", py);
   $("texteCiel").textContent = `AZ ${arrondir(resultat.azimutDeg, 1)}° · EL ${arrondir(resultat.elevationDeg, 1)}°`;
 
-  // --- Carte de la Terre : projection équirectangulaire, station + point sous-satellite ---
-  const cxT = 140, cyT = 150, RT = 110;
-  const sx = cxT + RT * deg2rad(position.lon);
-  const sy = cyT - RT * deg2rad(position.lat);
-  const satX = cxT + RT * deg2rad(sat.longitudeDeg); // le satellite géostationnaire est sur l'équateur
+  // --- Planisphère : projection équirectangulaire (x = lon, y = -lat), station + point sous-satellite ---
+  const projX = (lon) => (lon + 180) * 2;  // 720 px pour 360°
+  const projY = (lat) => (90 - lat) * 2;    // 360 px pour 180°
+  const sx = projX(position.lon);
+  const sy = projY(position.lat);
+  const satX = projX(sat.longitudeDeg); // le satellite géostationnaire est sur l'équateur
+  const satY = projY(0);
   $("pointStation").setAttribute("cx", sx);
   $("pointStation").setAttribute("cy", sy);
   $("texteStation").setAttribute("x", sx);
   $("texteStation").setAttribute("y", sy - 10);
   $("pointSatelliteCarte").setAttribute("cx", satX);
-  $("pointSatelliteCarte").setAttribute("cy", cyT);
+  $("pointSatelliteCarte").setAttribute("cy", satY);
   $("texteSatelliteCarte").setAttribute("x", satX);
-  $("texteSatelliteCarte").setAttribute("y", cyT + 20);
+  $("texteSatelliteCarte").setAttribute("y", satY + 18);
   $("ligneVisee").setAttribute("x1", sx);
   $("ligneVisee").setAttribute("y1", sy);
   $("ligneVisee").setAttribute("x2", satX);
-  $("ligneVisee").setAttribute("y2", cyT);
-
-  // --- Vue orbitale (pôle Nord) : satellite sur l'anneau GEO, station sur le globe ---
-  const cxO = 150, cyO = 150;
-  const satA = deg2rad(sat.longitudeDeg);
-  const satOX = cxO + 120 * Math.cos(satA);
-  const satOY = cyO - 120 * Math.sin(satA);
-  const rStation = 45 * (90 - position.lat) / 90; // colatitude linéaire depuis le pôle
-  const stA = deg2rad(position.lon);
-  const stOX = cxO + rStation * Math.cos(stA);
-  const stOY = cyO - rStation * Math.sin(stA);
-  $("pointSatelliteOrbite").setAttribute("cx", satOX);
-  $("pointSatelliteOrbite").setAttribute("cy", satOY);
-  $("texteSatelliteOrbite").setAttribute("x", satOX);
-  $("texteSatelliteOrbite").setAttribute("y", satOY - 10);
-  $("pointStationOrbite").setAttribute("cx", stOX);
-  $("pointStationOrbite").setAttribute("cy", stOY);
-  $("ligneViseeOrbite").setAttribute("x1", stOX);
-  $("ligneViseeOrbite").setAttribute("y1", stOY);
-  $("ligneViseeOrbite").setAttribute("x2", satOX);
-  $("ligneViseeOrbite").setAttribute("y2", satOY);
+  $("ligneVisee").setAttribute("y2", satY);
 }
 
 function calculer() {
@@ -786,7 +750,21 @@ document.querySelectorAll("#panneau-calculateur input, #panneau-calculateur sele
 $("btnCalculer").addEventListener("click", calculer);
 $("btnCopier").addEventListener("click", copierResultats);
 
-/* Graticules du plot du ciel (AZ/EL) et de la carte de la Terre */
+/* Continents simplifiés pour le planisphère : polygones [longitude, latitude] en degrés */
+const CONTINENTS = [
+  [[-168,66],[-140,70],[-125,72],[-110,73],[-95,72],[-85,70],[-80,73],[-70,62],[-65,60],[-60,52],[-65,45],[-70,42],[-75,38],[-76,35],[-80,32],[-81,26],[-84,30],[-90,29],[-97,26],[-97,22],[-94,18],[-88,16],[-83,9],[-79,9],[-81,13],[-87,13],[-92,15],[-105,20],[-110,23],[-114,28],[-117,33],[-122,37],[-124,42],[-124,48],[-130,55],[-140,60],[-155,58],[-168,66]],
+  [[-45,60],[-40,65],[-32,68],[-22,70],[-20,76],[-25,80],[-35,83],[-50,82],[-58,76],[-55,70],[-52,64],[-45,60]],
+  [[-79,9],[-75,11],[-70,12],[-62,10],[-55,6],[-50,0],[-44,-3],[-35,-8],[-38,-13],[-40,-20],[-48,-26],[-53,-33],[-58,-39],[-65,-45],[-68,-52],[-72,-54],[-74,-50],[-73,-44],[-73,-37],[-71,-30],[-70,-20],[-75,-15],[-79,-8],[-81,-4],[-80,2],[-79,9]],
+  [[-6,35],[0,36],[10,37],[20,32],[32,31],[34,28],[35,23],[38,18],[43,12],[51,12],[46,2],[42,-5],[40,-12],[35,-20],[32,-28],[28,-33],[20,-35],[15,-30],[12,-18],[13,-10],[9,-2],[8,4],[4,6],[-8,5],[-13,8],[-17,15],[-16,22],[-15,28],[-10,31],[-6,35]],
+  [[-9,37],[-9,43],[-2,44],[-1,46],[-4,48],[0,50],[5,53],[8,55],[10,57],[18,56],[21,58],[24,60],[28,60],[30,62],[32,66],[40,68],[50,69],[60,70],[70,72],[80,73],[90,75],[100,77],[110,76],[120,73],[130,72],[140,72],[150,70],[160,70],[170,66],[178,65],[178,62],[170,60],[162,58],[158,52],[150,45],[142,42],[140,38],[135,34],[128,38],[122,32],[120,28],[115,23],[110,20],[108,16],[105,10],[103,6],[100,8],[98,12],[94,17],[90,22],[86,20],[82,15],[78,8],[75,10],[72,20],[66,25],[60,25],[56,26],[52,28],[48,30],[50,34],[44,36],[38,36],[35,33],[28,36],[23,36],[18,40],[12,44],[7,44],[3,42],[-2,37],[-9,37]],
+  [[114,-22],[114,-30],[116,-35],[124,-33],[130,-32],[136,-35],[140,-38],[147,-39],[150,-37],[153,-30],[153,-25],[146,-19],[142,-15],[137,-12],[135,-15],[130,-12],[126,-14],[122,-17],[118,-20],[114,-22]],
+  [[44,-16],[47,-15],[50,-16],[47,-22],[45,-25],[44,-20],[44,-16]],
+  [[-5,50],[-2,53],[-3,58],[-6,55],[-5,50]],
+  [[95,5],[100,0],[105,-5],[110,-7],[115,-8],[120,-9],[125,-9],[130,-3],[135,-4],[140,-7],[141,-8],[138,-7],[132,-4],[127,-2],[120,0],[110,1],[105,2],[100,4],[95,5]],
+  [[167,-45],[172,-42],[174,-38],[178,-38],[175,-42],[170,-46],[167,-45]]
+];
+
+/* Graticules du plot du ciel (AZ/EL) et du planisphère */
 (function dessinerGraticules() {
   const ns = "http://www.w3.org/2000/svg";
   // Plot du ciel : cercles d'élévation 60°/30° + rayons d'azimut tous les 30°
@@ -806,29 +784,35 @@ $("btnCopier").addEventListener("click", copierResultats);
     l.setAttribute("stroke-width", a % 90 === 0 ? "1.5" : "1");
     gCiel.appendChild(l);
   }
-  // Carte de la Terre : méridiens et parallèles tous les 30° (projection équirectangulaire)
+  // Planisphère 720x360 (projection équirectangulaire) : graticule tous les 30° + continents
   const gTerre = $("graticuleTerre");
-  const cxT = 140, cyT = 150, RT = 110;
-  for (let lon = -150; lon <= 150; lon += 30) {
+  for (let lon = -180; lon <= 180; lon += 30) {
     const l = document.createElementNS(ns, "line");
-    const x = cxT + RT * deg2rad(lon);
-    l.setAttribute("x1", x); l.setAttribute("y1", cyT - RT);
-    l.setAttribute("x2", x); l.setAttribute("y2", cyT + RT);
+    const x = (lon + 180) * 2;
+    l.setAttribute("x1", x); l.setAttribute("y1", 0);
+    l.setAttribute("x2", x); l.setAttribute("y2", 360);
     gTerre.appendChild(l);
   }
-  for (let lat = -60; lat <= 60; lat += 30) {
+  for (let lat = -90; lat <= 90; lat += 30) {
     const l = document.createElementNS(ns, "line");
-    const y = cyT - RT * deg2rad(lat);
-    l.setAttribute("x1", cxT - RT); l.setAttribute("y1", y);
-    l.setAttribute("x2", cxT + RT); l.setAttribute("y2", y);
+    const y = (90 - lat) * 2;
+    l.setAttribute("x1", 0); l.setAttribute("y1", y);
+    l.setAttribute("x2", 720); l.setAttribute("y2", y);
     gTerre.appendChild(l);
+  }
+  const gCont = $("continents");
+  for (const continent of CONTINENTS) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", continent.map(([lon, lat], i) =>
+      `${i === 0 ? "M" : "L"} ${((lon + 180) * 2).toFixed(1)} ${((90 - lat) * 2).toFixed(1)}`).join(" ") + " Z");
+    gCont.appendChild(p);
   }
 })();
 
 /* =====================================================================
    MINI-JEU « SPACE CLEANER »
    Satellite déplacé aux flèches sur des orbites autour de la Terre :
-   attraper les débris, éviter les astéroïdes, 60 secondes chrono.
+   attraper les débris, éviter les épaves de satellites (vitesse croissante), 60 s chrono.
    ===================================================================== */
 const jeu = {
   canvas: $("canvasJeu"),
@@ -843,7 +827,7 @@ const jeu = {
   vitesseAngle: 0.045,
   vitesseRayon: 1.6,
   debris: [],
-  asteroides: [],
+  epaves: [],
   etoiles: [],
   dernierTemps: 0,
   touches: {},
@@ -886,7 +870,7 @@ function lancerPartie() {
   jeu.score = 0;
   jeu.satellite = { angle: -Math.PI / 2, rayon: 150 };
   jeu.debris = [];
-  jeu.asteroides = [];
+  jeu.epaves = [];
   for (let i = 0; i < 4; i++) spawnDebris();
   jeu.dernierTemps = performance.now();
   mettreAJourHud();
@@ -905,8 +889,8 @@ function spawnDebris() {
   jeu.debris.push({ x, y, r: 6, phase: Math.random() * Math.PI * 2 });
 }
 
-/* Fait apparaître un astéroïde qui traverse l'écran */
-function spawnAsteroide() {
+/* Fait apparaître une épave de satellite qui traverse l'écran (de plus en plus vite) */
+function spawnEpave() {
   const cote = Math.floor(Math.random() * 4);
   let x, y;
   if (cote === 0) { x = -20; y = Math.random() * jeu.hauteur; }
@@ -915,8 +899,9 @@ function spawnAsteroide() {
   else { x = Math.random() * jeu.largeur; y = jeu.hauteur + 20; }
   const c = centreCanvas();
   const angle = Math.atan2(c.y - y, c.x - x) + (Math.random() - 0.5) * 1.2;
-  const vitesse = 1.4 + Math.random() * 1.4 + (60 - jeu.tempsRestant) * 0.02;
-  jeu.asteroides.push({ x, y, vx: Math.cos(angle) * vitesse, vy: Math.sin(angle) * vitesse, r: 10 + Math.random() * 8, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.08 });
+  const ecoule = 60 - jeu.tempsRestant; // plus la partie avance, plus les épaves vont vite
+  const vitesse = 1.2 + Math.random() * 1.2 + ecoule * 0.09;
+  jeu.epaves.push({ x, y, vx: Math.cos(angle) * vitesse, vy: Math.sin(angle) * vitesse, r: 10 + Math.random() * 8, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.08 });
 }
 
 function mettreAJourHud() {
@@ -979,26 +964,25 @@ function dessinerDebris(ctx, d, t) {
   ctx.restore();
 }
 
-function dessinerAsteroide(ctx, a) {
+/* Dessine une épave de satellite : corps cabossé, un panneau solaire, une antenne tordue */
+function dessinerEpave(ctx, a) {
   ctx.save();
   ctx.translate(a.x, a.y);
   ctx.rotate(a.rot);
-  ctx.fillStyle = "#b08968";
-  ctx.strokeStyle = "#ff5d7a";
-  ctx.lineWidth = 1.5;
+  const s = a.r / 12; // échelle de l'épave
+  ctx.scale(s, s);
   ctx.shadowColor = "#ff5d7a";
   ctx.shadowBlur = 8;
-  ctx.beginPath();
-  const points = 8;
-  for (let i = 0; i < points; i++) {
-    const angle = (i / points) * Math.PI * 2;
-    const r = a.r * (0.75 + 0.35 * Math.abs(Math.sin(i * 2.3 + a.rot)));
-    const px = Math.cos(angle) * r, py = Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = "#8d99ae";
+  ctx.strokeStyle = "#ff5d7a";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-5, -4, 10, 8);          // corps
+  ctx.strokeRect(-5, -4, 10, 8);
+  ctx.fillStyle = "#4dd0ff";
+  ctx.fillRect(-15, -6, 8, 5);          // panneau solaire encore accroché
+  ctx.strokeRect(-15, -6, 8, 5);
+  ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(12, -7); ctx.stroke(); // antenne tordue
+  ctx.beginPath(); ctx.arc(12, -7, 2, 0, Math.PI * 2); ctx.fillStyle = "#ff5d7a"; ctx.fill();
   ctx.restore();
 }
 
@@ -1049,21 +1033,21 @@ function boucleJeu(temps) {
   if (t.ArrowUp) jeu.satellite.rayon = Math.max(jeu.orbiteMin, jeu.satellite.rayon - jeu.vitesseRayon);
   if (t.ArrowDown) jeu.satellite.rayon = Math.min(jeu.orbiteMax, jeu.satellite.rayon + jeu.vitesseRayon);
 
-  // --- Apparition périodique d'astéroïdes ---
-  if (Math.random() < dt * 0.55) spawnAsteroide();
+  // --- Apparition des épaves de satellites, de plus en plus fréquentes ---
+  if (Math.random() < dt * (0.45 + (60 - jeu.tempsRestant) * 0.035)) spawnEpave();
 
   const posSat = positionSatellite();
 
-  // --- Déplacement des astéroïdes + collision = fin de partie ---
-  for (let i = jeu.asteroides.length - 1; i >= 0; i--) {
-    const a = jeu.asteroides[i];
+  // --- Déplacement des épaves + collision = fin de partie ---
+  for (let i = jeu.epaves.length - 1; i >= 0; i--) {
+    const a = jeu.epaves[i];
     a.x += a.vx; a.y += a.vy; a.rot += a.vrot;
     if (a.x < -40 || a.x > jeu.largeur + 40 || a.y < -40 || a.y > jeu.hauteur + 40) {
-      jeu.asteroides.splice(i, 1);
+      jeu.epaves.splice(i, 1);
       continue;
     }
     if (Math.hypot(a.x - posSat.x, a.y - posSat.y) < a.r + 10) {
-      finirPartie(false, "☄️ Houston, on a un problème...\nUn astéroïde a percuté le satellite !");
+      finirPartie(false, "🛰️💥 Houston, on a un problème...\nUne épave de satellite a percuté le satellite !");
       return;
     }
   }
@@ -1084,7 +1068,7 @@ function boucleJeu(temps) {
     const gagne = jeu.score >= 10;
     finirPartie(gagne, gagne
       ? `✨ Le vide spatial est propre grâce à toi !\nScore : ${jeu.score} débris en 60 s`
-      : `☄️ Houston, on a un problème...\nSeulement ${jeu.score} débris — réessaie !`);
+      : `🛰️💥 Houston, on a un problème...\nSeulement ${jeu.score} débris ramassés — réessaie !`);
     return;
   }
 
@@ -1095,7 +1079,7 @@ function boucleJeu(temps) {
   dessinerOrbites(ctx);
   dessinerTerre(ctx);
   jeu.debris.forEach((d) => dessinerDebris(ctx, d, temps));
-  jeu.asteroides.forEach((a) => dessinerAsteroide(ctx, a));
+  jeu.epaves.forEach((a) => dessinerEpave(ctx, a));
   dessinerSatellite(ctx, posSat);
 
   requestAnimationFrame(boucleJeu);
