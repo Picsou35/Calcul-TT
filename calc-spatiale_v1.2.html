@@ -215,6 +215,16 @@
   }
   .fenetre h3 { margin: 0 0 8px; color: var(--accent); font-size: 1rem; letter-spacing: 1px; }
   .fenetre .boutons { flex-wrap: wrap; }
+  /* Déclinaison magnétique repliée et discrète */
+  details.bloc-declinaison { margin-top: 12px; font-size: .82rem; color: var(--texte-doux); }
+  details.bloc-declinaison summary {
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    list-style: none; user-select: none;
+  }
+  details.bloc-declinaison summary::-webkit-details-marker { display: none; }
+  details.bloc-declinaison summary::before { content: "▸"; color: var(--accent); font-size: .8rem; }
+  details.bloc-declinaison[open] summary::before { content: "▾"; }
+  details.bloc-declinaison .champ { display: block; margin-top: 8px; max-width: 260px; }
 </style>
 </head>
 <body>
@@ -365,9 +375,12 @@
           </div>
         </div>
       </div>
-      <label class="champ">Déclinaison magnétique (°) — optionnel, défaut 0
-        <input type="number" id="declinaison" step="any" value="0">
-      </label>
+      <details class="bloc-declinaison">
+        <summary>Déclinaison magnétique (optionnel)</summary>
+        <label class="champ">Déclinaison magnétique (°) — défaut 0
+          <input type="number" id="declinaison" step="any" value="0">
+        </label>
+      </details>
 
       <div class="boutons">
         <button class="action" id="btnCalculer">🚀 Calculer</button>
