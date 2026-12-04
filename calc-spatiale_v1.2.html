@@ -202,6 +202,19 @@
   .controles-tactiles .droite { grid-column: 3; grid-row: 2; }
   @media (pointer: coarse) { .controles-tactiles { display: grid; } }
   .aide-jeu { color: var(--texte-doux); font-size: .88rem; margin-top: 10px; }
+  /* Fenêtre modale de gestion des satellites */
+  .superposition {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(4, 6, 15, .72);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .fenetre {
+    background: var(--fond-carte-2); border: 1px solid var(--bordure); border-radius: 14px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    padding: 18px; width: 100%; max-width: 540px; max-height: 90vh; overflow: auto;
+  }
+  .fenetre h3 { margin: 0 0 8px; color: var(--accent); font-size: 1rem; letter-spacing: 1px; }
+  .fenetre .boutons { flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -321,25 +334,36 @@
           </label>
         </div>
       </div>
-      <div id="bloc-gestion-sat">
-        <h3>Ajouter / modifier / supprimer un satellite</h3>
-        <div class="ligne-champs">
-          <label class="champ">Nom
-            <input type="text" id="gestNom" maxlength="24" placeholder="Ex. : EUTELSAT 36B">
-          </label>
-          <label class="champ">Longitude sous-satellite (°)
-            <input type="number" id="gestLon" step="any" min="-180" max="180" value="0">
-          </label>
-          <label class="champ">Altitude (km)
-            <input type="number" id="gestAlt" step="any" min="0" value="35786">
-          </label>
+      <div class="boutons">
+        <button class="secondaire" id="btnOuvrirGestion">Gérer les satellites (ajouter / modifier / supprimer)</button>
+      </div>
+
+      <!-- Fenêtre modale de gestion des satellites -->
+      <div id="fenetreGestion" class="superposition" style="display:none">
+        <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titreGestion">
+          <h3 id="titreGestion">Gérer les satellites</h3>
+          <p class="aide-jeu">Le satellite sélectionné dans la liste est pré-rempli ci-dessous : modifiez ses valeurs puis « Modifier », ou saisissez un nouveau nom pour « Ajouter ». « Supprimer » retire le satellite sélectionné.</p>
+          <div class="ligne-champs">
+            <label class="champ">Nom
+              <input type="text" id="gestNom" maxlength="24" placeholder="Ex. : EUTELSAT 36B">
+            </label>
+            <label class="champ">Longitude sous-satellite (°)
+              <input type="number" id="gestLon" step="any" min="-180" max="180" value="0">
+            </label>
+            <label class="champ">Altitude (km)
+              <input type="number" id="gestAlt" step="any" min="0" value="35786">
+            </label>
+          </div>
+          <div class="boutons">
+            <button class="secondaire" id="btnAjouterSat">Ajouter</button>
+            <button class="secondaire" id="btnModifierSat">Modifier le sélectionné</button>
+            <button class="secondaire" id="btnSupprimerSat">Supprimer le sélectionné</button>
+          </div>
+          <p class="aide-jeu" id="msgGestion"></p>
+          <div class="boutons" style="justify-content:flex-end">
+            <button class="action" id="btnFermerGestion">Fermer</button>
+          </div>
         </div>
-        <div class="boutons">
-          <button class="secondaire" id="btnAjouterSat">Ajouter</button>
-          <button class="secondaire" id="btnModifierSat">Modifier le sélectionné</button>
-          <button class="secondaire" id="btnSupprimerSat">Supprimer le sélectionné</button>
-        </div>
-        <p class="aide-jeu" id="msgGestion"></p>
       </div>
       <label class="champ">Déclinaison magnétique (°) — optionnel, défaut 0
         <input type="number" id="declinaison" step="any" value="0">
@@ -974,7 +998,31 @@ function rafraichirMenuSatellites(selectionner) {
   select.appendChild(optPerso);
   select.value = SAT_LIST[courant] ? courant : "SYR 4A";
   $("bloc-personnalise").style.display = select.value === "personnalise" ? "block" : "none";
+  // pré-remplit les champs de la fenêtre de gestion avec le satellite sélectionné
+  const satSel = SAT_LIST[select.value];
+  if (satSel) {
+    $("gestNom").value = satSel.nom;
+    $("gestLon").value = satSel.longitudeSousSatelliteDeg;
+    $("gestAlt").value = satSel.altitudeKm;
+  }
 }
+
+/* Ouverture / fermeture de la fenêtre modale de gestion */
+function ouvrirFenetreGestion() {
+  messageGestion("");
+  $("fenetreGestion").style.display = "flex";
+  $("gestNom").focus();
+}
+function fermerFenetreGestion() {
+  $("fenetreGestion").style.display = "none";
+}
+$("btnOuvrirGestion").addEventListener("click", ouvrirFenetreGestion);
+$("btnFermerGestion").addEventListener("click", fermerFenetreGestion);
+// clic sur le fond assombri = fermer
+$("fenetreGestion").addEventListener("click", (e) => { if (e.target === $("fenetreGestion")) fermerFenetreGestion(); });
+window.addEventListener("keydown", (e) => {
+  if ((e.key === "Escape" || e.keyCode === 27) && $("fenetreGestion").style.display !== "none") fermerFenetreGestion();
+});
 
 function messageGestion(msg) {
   const zone = $("msgGestion");
