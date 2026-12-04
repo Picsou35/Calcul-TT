@@ -352,7 +352,10 @@
       <div id="fenetreGestion" class="superposition" style="display:none">
         <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titreGestion">
           <h3 id="titreGestion">Gérer les satellites</h3>
-          <p class="aide-jeu">Le satellite sélectionné dans la liste est pré-rempli ci-dessous : modifiez ses valeurs puis « Modifier », ou saisissez un nouveau nom pour « Ajouter ». « Supprimer » retire le satellite sélectionné.</p>
+          <p class="aide-jeu">Pour modifier ou supprimer : choisissez le satellite dans la liste ci-dessous (ses valeurs se remplissent automatiquement). Pour ajouter : saisissez un nouveau nom puis « Ajouter ».</p>
+          <label class="champ">Satellite existant
+            <select id="gestSelect"></select>
+          </label>
           <div class="ligne-champs">
             <label class="champ">Nom
               <input type="text" id="gestNom" maxlength="24" placeholder="Ex. : EUTELSAT 36B">
@@ -732,6 +735,7 @@ function lireSatellite() {
     return { nom: "Personnalisé", longitudeDeg: lon, rayonKm: RAYON_TERRE_KM + alt };
   }
   const sat = SAT_LIST[choix];
+  if (!sat) { afficherErreur("Sélectionnez un satellite valide dans la liste."); return null; }
   return { nom: sat.nom, longitudeDeg: sat.longitudeSousSatelliteDeg, rayonKm: RAYON_TERRE_KM + sat.altitudeKm };
 }
 
@@ -993,39 +997,70 @@ function sauvegarderSatellitesPerso() {
 })();
 
 // Reconstruit le menu déroulant à partir de SAT_LIST (option « Personnalisé… » toujours en dernier)
-function rafraichirMenuSatellites(selectionner) {
-  const select = $("choixSat");
-  const courant = selectionner || select.value;
+// Libellé d'une option de satellite : « NOM — 45,5° E »
+function texteOptionSat(sat) {
+  return sat.nom + " — " + String(arrondir(sat.longitudeSousSatelliteDeg, 1)).replace(".", ",") + "° " + (sat.longitudeSousSatelliteDeg < 0 ? "O" : "E");
+}
+// Première clé de satellite disponible (repli si le satellite sélectionné a été supprimé)
+function premiereCleSat() {
+  for (const cle in SAT_LIST) {
+    if (cle !== "personnalise" && Object.prototype.hasOwnProperty.call(SAT_LIST, cle)) return cle;
+  }
+  return "personnalise";
+}
+// Remplit un <select> avec les satellites de SAT_LIST (option « Personnalisé… » en dernier si avecPerso)
+function remplirMenuSatellites(select, valeurSel, avecPerso) {
   select.innerHTML = "";
   for (const cle in SAT_LIST) {
     if (cle === "personnalise" || !Object.prototype.hasOwnProperty.call(SAT_LIST, cle)) continue;
-    const sat = SAT_LIST[cle];
     const opt = document.createElement("option");
     opt.value = cle;
-    opt.textContent = sat.nom + " — " + String(arrondir(sat.longitudeSousSatelliteDeg, 1)).replace(".", ",") + "° " + (sat.longitudeSousSatelliteDeg < 0 ? "O" : "E");
+    opt.textContent = texteOptionSat(SAT_LIST[cle]);
     select.appendChild(opt);
   }
-  const optPerso = document.createElement("option");
-  optPerso.value = "personnalise";
-  optPerso.textContent = "Personnalisé…";
-  select.appendChild(optPerso);
-  select.value = SAT_LIST[courant] ? courant : "SYR 4A";
-  $("bloc-personnalise").style.display = select.value === "personnalise" ? "block" : "none";
-  // pré-remplit les champs de la fenêtre de gestion avec le satellite sélectionné
-  const satSel = SAT_LIST[select.value];
-  if (satSel) {
-    $("gestNom").value = satSel.nom;
-    $("gestLon").value = satSel.longitudeSousSatelliteDeg;
-    $("gestAlt").value = satSel.altitudeKm;
+  if (avecPerso) {
+    const optPerso = document.createElement("option");
+    optPerso.value = "personnalise";
+    optPerso.textContent = "Personnalisé…";
+    select.appendChild(optPerso);
   }
+  if (avecPerso && valeurSel === "personnalise") select.value = "personnalise";
+  else select.value = SAT_LIST[valeurSel] ? valeurSel : premiereCleSat();
+}
+// Pré-remplit les champs de la fenêtre de gestion avec un satellite
+function remplirChampsGestion(cle) {
+  const sat = SAT_LIST[cle];
+  if (sat) {
+    $("gestNom").value = sat.nom;
+    $("gestLon").value = sat.longitudeSousSatelliteDeg;
+    $("gestAlt").value = sat.altitudeKm;
+  }
+}
+function rafraichirMenuSatellites(selectionner) {
+  const select = $("choixSat");
+  const courant = selectionner || select.value;
+  remplirMenuSatellites(select, courant, true);
+  const gestSelect = $("gestSelect");
+  if (gestSelect) remplirMenuSatellites(gestSelect, select.value === "personnalise" ? premiereCleSat() : select.value, false);
+  $("bloc-personnalise").style.display = select.value === "personnalise" ? "block" : "none";
+  remplirChampsGestion(select.value);
 }
 
 /* Ouverture / fermeture de la fenêtre modale de gestion */
 function ouvrirFenetreGestion() {
   messageGestion("");
+  const choix = $("choixSat").value;
+  const gestSelect = $("gestSelect");
+  if (gestSelect && SAT_LIST[choix]) gestSelect.value = choix;
+  remplirChampsGestion(gestSelect && gestSelect.value ? gestSelect.value : choix);
   $("fenetreGestion").style.display = "flex";
   $("gestNom").focus();
 }
+// Choisir un satellite existant dans la fenêtre pré-remplit nom / longitude / altitude
+$("gestSelect").addEventListener("change", () => {
+  remplirChampsGestion($("gestSelect").value);
+  messageGestion("");
+});
 function fermerFenetreGestion() {
   $("fenetreGestion").style.display = "none";
 }
@@ -1069,8 +1104,8 @@ $("btnAjouterSat").addEventListener("click", () => {
   calculer();
 });
 $("btnModifierSat").addEventListener("click", () => {
-  const choix = $("choixSat").value;
-  if (choix === "personnalise") { messageGestion("Sélectionnez d'abord un satellite de la liste à modifier."); return; }
+  const choix = $("gestSelect") && $("gestSelect").value ? $("gestSelect").value : $("choixSat").value;
+  if (choix === "personnalise" || !SAT_LIST[choix]) { messageGestion("Choisissez un satellite existant dans la liste à modifier."); return; }
   const v = lireChampsGestion();
   if (!v) return;
   const etaitPerso = !!SAT_LIST[choix].perso;
@@ -1083,8 +1118,8 @@ $("btnModifierSat").addEventListener("click", () => {
   calculer();
 });
 $("btnSupprimerSat").addEventListener("click", () => {
-  const choix = $("choixSat").value;
-  if (choix === "personnalise") { messageGestion("L'option « Personnalisé » ne peut pas être supprimée."); return; }
+  const choix = $("gestSelect") && $("gestSelect").value ? $("gestSelect").value : $("choixSat").value;
+  if (choix === "personnalise" || !SAT_LIST[choix]) { messageGestion("Choisissez un satellite existant dans la liste à supprimer (« Personnalisé » n'est pas supprimable)."); return; }
   const nom = SAT_LIST[choix] ? SAT_LIST[choix].nom : choix;
   delete SAT_LIST[choix];
   sauvegarderSatellitesPerso();
