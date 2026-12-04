@@ -302,6 +302,8 @@
         <select id="choixSat">
           <option value="SYR 4A" selected>SYR 4A — 45,5° E</option>
           <option value="SYR 4B">SYR 4B — 6,5° O</option>
+          <option value="SICRAL 2">SICRAL 2 — 37° E</option>
+          <option value="ATHENA-FIDUS">ATHENA-FIDUS — 37,8° E</option>
           <option value="personnalise">Personnalisé…</option>
         </select>
       </label>
@@ -347,6 +349,14 @@
           <rect x="0" y="0" width="720" height="360" fill="#081226"/>
           <g id="graticuleTerre" stroke="#1b2650" stroke-width="1"></g>
           <g id="continents" fill="#1d4a7a" stroke="#4dd0ff" stroke-width="0.6" stroke-opacity="0.5"></g>
+          <defs>
+            <radialGradient id="degradeCouverture">
+              <stop offset="0%" stop-color="#4dd0ff" stop-opacity="0.40"/>
+              <stop offset="100%" stop-color="#4dd0ff" stop-opacity="0.24"/>
+            </radialGradient>
+          </defs>
+          <ellipse id="zoneCouverture" cx="360" cy="180" rx="180" ry="144" fill="url(#degradeCouverture)" stroke="#4dd0ff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text id="texteCouverture" x="360" y="166" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.85">zone de couverture du satellite (élévation ≥ 0°)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
           <line id="ligneVisee" x1="360" y1="180" x2="360" y2="180" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
@@ -403,6 +413,832 @@
   <span>Conception par Picon's</span>
 </footer>
 
+<script>
+"use strict";
 
+/* =====================================================================
+   CONFIGURATION — À MODIFIER ICI POUR AJOUTER / CHANGER DES SATELLITES
+   Chaque entrée : nom affiché, longitude du point sous-satellite en
+   degrés Est (négatif = Ouest), altitude au-dessus du sol en km.
+   ===================================================================== */
+const SAT_LIST = {
+  "SYR 4A":      { nom: "SYR 4A", longitudeSousSatelliteDeg:  45.5, altitudeKm: 35786 },
+  "SYR 4B":      { nom: "SYR 4B", longitudeSousSatelliteDeg:  -6.5, altitudeKm: 35786 },
+  "SICRAL 2":    { nom: "SICRAL 2", longitudeSousSatelliteDeg:  37.0, altitudeKm: 35786 },
+  "ATHENA-FIDUS":{ nom: "ATHENA-FIDUS", longitudeSousSatelliteDeg: 37.8, altitudeKm: 35786 },
+  "personnalise":{ nom: "Personnalisé", longitudeSousSatelliteDeg: 0, altitudeKm: 35786 } // valeurs par défaut du mode perso
+};
+
+/* Constantes physiques (WGS84 / géostationnaire) */
+const RAYON_TERRE_KM = 6378.137;        // rayon terrestre équatorial Re
+const RAYON_ORBITE_GEO_KM = 42164.17;   // rayon orbital géostationnaire rs
+const VITESSE_LUMIERE_M_S = 299792458;  // célérité de la lumière c (m/s)
+
+/* Constantes de l'ellipsoïde WGS84 pour la conversion UTM */
+const WGS84_A = 6378137.0;                       // demi-grand axe (m)
+const WGS84_F = 1 / 298.257223563;               // aplatissement
+const UTM_K0 = 0.9996;                           // facteur d'échelle UTM
+const UTM_FAUX_EASTING = 500000;                 // abscisse fictive (m)
+const UTM_FAUX_NORTHING_SUD = 10000000;          // ordonnée fictive hémisphère Sud (m)
+
+/* ===================== OUTILS GÉNÉRAUX ===================== */
+const $ = (id) => document.getElementById(id);
+const deg2rad = (d) => (d * Math.PI) / 180;
+const rad2deg = (r) => (r * 180) / Math.PI;
+const normaliser360 = (a) => ((a % 360) + 360) % 360;
+const arrondir = (v, n = 2) => Number(v.toFixed(n));
+const formaterDeg = (v) =>
+  `${arrondir(Math.abs(v), 4)}° ${v < 0 ? (Math.abs(v) >= 90 ? "S" : "O") : (Math.abs(v) >= 90 ? "N" : "E")}`;
+
+/* ===================== CONVERSION UTM → WGS84 =====================
+   Inversion de la projection UTM par série de Krüger (approximation de
+   Karney), ellipsoïde WGS84 — 100 % JavaScript pur, aucune bibliothèque. */
+function coefficientsKruger() {
+  // n = f / (2 - f), paramètre de la troisième excentricité
+  const n = WGS84_F / (2 - WGS84_F);
+  const n2 = n * n, n3 = n2 * n, n4 = n3 * n, n5 = n4 * n, n6 = n5 * n;
+  // A : rayon « rectifiant » de l'ellipsoïde
+  const A = (WGS84_A / (1 + n)) * (1 + n2 / 4 + n4 / 64 + n6 / 256);
+  // Coefficients alpha (conversion latitude conforme → coordonnées TM directes)
+  const alpha = [
+    0,
+    n / 2 - (2 / 3) * n2 + (5 / 16) * n3 + (41 / 180) * n4 - (127 / 288) * n5 + (7891 / 37800) * n6,
+    (13 / 48) * n2 - (3 / 5) * n3 + (557 / 1260) * n4 + (281 / 630) * n5 - (1983433 / 1935360) * n6,
+    (61 / 240) * n3 - (103 / 140) * n4 + (15061 / 26880) * n5 + (167603 / 181440) * n6,
+    (49561 / 161280) * n4 - (179 / 168) * n5 + (6601661 / 7257600) * n6,
+    (34729 / 80640) * n5 - (3418889 / 1995840) * n6,
+    (212378941 / 319334400) * n6
+  ];
+  // Coefficients bêta (conversion coordonnées planes → latitude conforme)
+  const beta = [
+    0,
+    n / 2 - (2 / 3) * n2 + (37 / 96) * n3 - (1 / 360) * n4 - (81 / 512) * n5 + (96199 / 604800) * n6,
+    (1 / 48) * n2 + (1 / 15) * n3 - (437 / 1440) * n4 + (46 / 105) * n5 + (1118711 / 3870720) * n6,
+    (17 / 480) * n3 - (37 / 840) * n4 - (209 / 4480) * n5 + (5569 / 90720) * n6,
+    (4397 / 161280) * n4 - (11 / 504) * n5 - (830251 / 7257600) * n6,
+    (4583 / 161280) * n5 - (108847 / 3991680) * n6,
+    (20648693 / 638668800) * n6
+  ];
+  return { A, alpha, beta };
+}
+
+/* Convertit Easting/Northing UTM en latitude/longitude WGS84 (degrés). */
+function utmVersLatLon(zone, easting, northing, hemisphere) {
+  const { A, beta } = coefficientsKruger();
+  // Longitude du méridien central de la zone (degrés)
+  const lon0 = (zone - 1) * 6 - 180 + 3;
+  // Coordonnées réduites (sans fausse origine, divisées par k0)
+  const x = (easting - UTM_FAUX_EASTING) / UTM_K0;
+  const y = (hemisphere === "S" ? northing - UTM_FAUX_NORTHING_SUD : northing) / UTM_K0;
+  // Coordonnées réduites normalisées
+  const eta = x / A;
+  const ksi = y / A;
+  // Série de Krüger : coordonnées conformes ξ′, η′
+  let ksiP = ksi, etaP = eta;
+  for (let j = 1; j <= 6; j++) {
+    ksiP -= beta[j] * Math.sin(2 * j * ksi) * Math.cosh(2 * j * eta);
+    etaP -= beta[j] * Math.cos(2 * j * ksi) * Math.sinh(2 * j * eta);
+  }
+  // Latitude conforme χ puis longitude relative au méridien central
+  const chi = Math.asin(Math.sin(ksiP) / Math.cosh(etaP));
+  const lon = lon0 + rad2deg(Math.atan2(Math.sinh(etaP), Math.cos(ksiP)));
+  // Latitude géodésique φ à partir de la latitude conforme χ :
+  // latitude isométrique ψ = atanh(sin χ), puis sin φ = tanh(ψ + e·atanh(e·sin φ))
+  // résolu par point fixe (converge en quelques itérations, précision machine)
+  const e = Math.sqrt(WGS84_F * (2 - WGS84_F)); // première excentricité
+  const psi = Math.atanh(Math.sin(chi));
+  let sinPhi = Math.tanh(psi);
+  for (let i = 0; i < 8; i++) {
+    sinPhi = Math.tanh(psi + e * Math.atanh(e * sinPhi));
+  }
+  return { lat: rad2deg(Math.asin(sinPhi)), lon };
+}
+
+/* Lettre de bande UTM selon la latitude (bandes de 8°, de C à X) */
+function bandeUtm(latDeg) {
+  const lettres = "CDEFGHJKLMNPQRSTUVWX";
+  const i = Math.min(19, Math.max(0, Math.floor((latDeg + 80) / 8)));
+  return lettres[i];
+}
+
+/* Conversion WGS84 → UTM (série de Krüger directe) : renvoie zone, bande, E, N, hémisphère */
+function latLonVersUtm(latDeg, lonDeg) {
+  const { A, alpha } = coefficientsKruger();
+  const zone = Math.floor((lonDeg + 180) / 6) + 1;
+  const lon0 = (zone - 1) * 6 - 180 + 3;
+  const phi = deg2rad(latDeg);
+  const e = Math.sqrt(WGS84_F * (2 - WGS84_F));
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - e * Math.atanh(e * Math.sin(phi))); // tan χ (latitude conforme)
+  const dl = deg2rad(lonDeg - lon0);
+  const ksi = Math.atan2(t, Math.cos(dl));
+  const eta = Math.atanh(Math.sin(dl) / Math.hypot(1, t));
+  let ksiP = ksi, etaP = eta;
+  for (let j = 1; j <= 6; j++) {
+    ksiP += alpha[j] * Math.sin(2 * j * ksi) * Math.cosh(2 * j * eta);
+    etaP += alpha[j] * Math.cos(2 * j * ksi) * Math.sinh(2 * j * eta);
+  }
+  const hemi = latDeg >= 0 ? "N" : "S";
+  return {
+    zone,
+    bande: bandeUtm(latDeg),
+    easting: UTM_K0 * A * etaP + UTM_FAUX_EASTING,
+    northing: UTM_K0 * A * ksiP + (hemi === "S" ? UTM_FAUX_NORTHING_SUD : 0),
+    hemi
+  };
+}
+
+/* Formate un angle en degrés/minutes/secondes avec hémisphère (N/S) ou orientation (E/O) */
+function formatageDMS(v, estLatitude) {
+  const suffixe = estLatitude ? (v < 0 ? "S" : "N") : (v < 0 ? "O" : "E");
+  const a = Math.abs(v);
+  const d = Math.floor(a);
+  const m = Math.floor((a - d) * 60);
+  const s = ((a - d) * 60 - m) * 60;
+  return `${d}° ${m}' ${s.toFixed(2)}" ${suffixe}`;
+}
+
+/* Met à jour la transcription de la position dans les trois formats (décimal, DMS, UTM) */
+function mettreAJourTranscription(position) {
+  const utm = latLonVersUtm(position.lat, position.lon);
+  $("transcrDec").textContent = `Décimale (WGS84) : ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)}`;
+  $("transcrDMS").textContent = `DMS : ${formatageDMS(position.lat, true)} , ${formatageDMS(position.lon, false)}`;
+  $("transcrUTM").textContent = `UTM : zone ${utm.zone}${utm.bande} — E ${utm.easting.toFixed(1)} m, N ${utm.northing.toFixed(1)} m (hémisphère ${utm.hemi === "N" ? "Nord" : "Sud"})`;
+}
+
+/* Conversion degrés/minutes/secondes → degrés décimaux (signe porté par les degrés) */
+function dmsVersDecimal(degres, minutes, secondes) {
+  const signe = degres < 0 || Object.is(degres, -0) ? -1 : 1;
+  return signe * (Math.abs(degres) + minutes / 60 + secondes / 3600);
+}
+
+/* ===================== LECTURE + VALIDATION DES ENTRÉES ===================== */
+function afficherErreur(msg) {
+  const zone = $("messageErreur");
+  zone.textContent = "❌ " + msg;
+  zone.classList.add("visible");
+}
+function cacherErreur() {
+  $("messageErreur").classList.remove("visible");
+}
+function marquerInvalide(id, invalide) {
+  $(id).classList.toggle("invalide", invalide);
+}
+
+/* Lit la saisie et renvoie { lat, lon } en degrés, ou null si invalide. */
+function lirePositionStation() {
+  const mode = document.querySelector('input[name="modeSaisie"]:checked').value;
+  if (mode === "decimal") {
+    if ($("modeDMS").checked) {
+      const latD = parseFloat($("latD").value), latM = parseFloat($("latM").value), latS = parseFloat($("latS").value);
+      const lonD = parseFloat($("lonD").value), lonM = parseFloat($("lonM").value), lonS = parseFloat($("lonS").value);
+      const champs = [["latD", latD], ["latM", latM], ["latS", latS], ["lonD", lonD], ["lonM", lonM], ["lonS", lonS]];
+      const unInvalide = champs.some(([, v]) => Number.isNaN(v));
+      champs.forEach(([id, v]) => marquerInvalide(id, Number.isNaN(v)));
+      if (unInvalide || latM < 0 || latM > 59 || latS < 0 || latS >= 60 || lonM < 0 || lonM > 59 || lonS < 0 || lonS >= 60) {
+        afficherErreur("Coordonnées DMS invalides : vérifiez degrés, minutes (0–59) et secondes (0–59,99).");
+        return null;
+      }
+      const lat = dmsVersDecimal(latD, latM, latS);
+      const lon = dmsVersDecimal(lonD, lonM, lonS);
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        afficherErreur("Latitude hors [-90, 90] ou longitude hors [-180, 180] après conversion DMS.");
+        marquerInvalide("latD", lat < -90 || lat > 90);
+        marquerInvalide("lonD", lon < -180 || lon > 180);
+        return null;
+      }
+      cacherErreur();
+      return { lat, lon };
+    }
+    const lat = parseFloat($("latDec").value);
+    const lon = parseFloat($("lonDec").value);
+    marquerInvalide("latDec", Number.isNaN(lat) || lat < -90 || lat > 90);
+    marquerInvalide("lonDec", Number.isNaN(lon) || lon < -180 || lon > 180);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) {
+      afficherErreur("Veuillez saisir une latitude et une longitude valides.");
+      return null;
+    }
+    if (lat < -90 || lat > 90) { afficherErreur("La latitude doit être comprise entre -90° et 90°."); return null; }
+    if (lon < -180 || lon > 180) { afficherErreur("La longitude doit être comprise entre -180° et 180°."); return null; }
+    cacherErreur();
+    return { lat, lon };
+  }
+  // Mode UTM
+  const zone = parseInt($("utmZone").value, 10);
+  const bande = $("utmBande").value.trim().toUpperCase();
+  const easting = parseFloat($("utmE").value);
+  const northing = parseFloat($("utmN").value);
+  const hemi = $("utmHemi").value;
+  const invalides = [
+    ["utmZone", Number.isNaN(zone) || zone < 1 || zone > 60],
+    ["utmBande", !/^[C-HJ-NP-X]$/.test(bande)],
+    ["utmE", Number.isNaN(easting) || easting <= 0],
+    ["utmN", Number.isNaN(northing) || northing <= 0]
+  ];
+  invalides.forEach(([id, ko]) => marquerInvalide(id, ko));
+  if (Number.isNaN(zone) || zone < 1 || zone > 60) { afficherErreur("La zone UTM doit être un entier entre 1 et 60."); return null; }
+  if (!/^[C-HJ-NP-X]$/.test(bande)) { afficherErreur("La bande UTM doit être une lettre entre C et X (I et O exclues)."); return null; }
+  if (Number.isNaN(easting) || easting <= 0) { afficherErreur("L'abscisse E (Easting) doit être un nombre positif (en mètres)."); return null; }
+  if (Number.isNaN(northing) || northing <= 0) { afficherErreur("L'ordonnée N (Northing) doit être un nombre positif (en mètres)."); return null; }
+  if (hemi === "S" && northing < UTM_FAUX_NORTHING_SUD * 0.1) {
+    afficherErreur("En hémisphère Sud, le Northing doit être supérieur à ~1 000 000 m.");
+    return null;
+  }
+  cacherErreur();
+  return utmVersLatLon(zone, easting, northing, hemi);
+}
+
+/* Lit le satellite choisi (liste ou personnalisé) avec validation. */
+function lireSatellite() {
+  const choix = $("choixSat").value;
+  if (choix === "personnalise") {
+    const lon = parseFloat($("satLon").value);
+    const alt = parseFloat($("satAlt").value);
+    marquerInvalide("satLon", Number.isNaN(lon) || lon < -180 || lon > 180);
+    marquerInvalide("satAlt", Number.isNaN(alt) || alt < 0);
+    if (Number.isNaN(lon) || lon < -180 || lon > 180) { afficherErreur("La longitude sous-satellite doit être entre -180° et 180°."); return null; }
+    if (Number.isNaN(alt) || alt < 0) { afficherErreur("L'altitude doit être un nombre positif (en km)."); return null; }
+    return { nom: "Personnalisé", longitudeDeg: lon, rayonKm: RAYON_TERRE_KM + alt };
+  }
+  const sat = SAT_LIST[choix];
+  return { nom: sat.nom, longitudeDeg: sat.longitudeSousSatelliteDeg, rayonKm: RAYON_TERRE_KM + sat.altitudeKm };
+}
+
+/* ===================== CALCULS DE POINTAGE (ECEF → ENU) ===================== */
+function calculerPointage(latDeg, lonDeg, sat) {
+  const phi = deg2rad(latDeg);
+  const lambda = deg2rad(lonDeg);
+  const lambdaS = deg2rad(sat.longitudeDeg);
+
+  // Vecteurs en repère ECEF (Terre supposée sphérique de rayon Re)
+  const station = {
+    x: RAYON_TERRE_KM * Math.cos(phi) * Math.cos(lambda),
+    y: RAYON_TERRE_KM * Math.cos(phi) * Math.sin(lambda),
+    z: RAYON_TERRE_KM * Math.sin(phi)
+  };
+  const satellite = {
+    x: sat.rayonKm * Math.cos(lambdaS),
+    y: sat.rayonKm * Math.sin(lambdaS),
+    z: 0 // géostationnaire : latitude 0
+  };
+  // Vecteur station → satellite
+  const dx = satellite.x - station.x;
+  const dy = satellite.y - station.y;
+  const dz = satellite.z - station.z;
+
+  // Projection dans le repère local ENU (Est, Nord, Haut) de la station
+  const est = -Math.sin(lambda) * dx + Math.cos(lambda) * dy;
+  const nord = -Math.sin(phi) * Math.cos(lambda) * dx - Math.sin(phi) * Math.sin(lambda) * dy + Math.cos(phi) * dz;
+  const haut = Math.cos(phi) * Math.cos(lambda) * dx + Math.cos(phi) * Math.sin(lambda) * dy + Math.sin(phi) * dz;
+
+  // Distance oblique (slant range) en km
+  const distanceKm = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  // Temps de transit aller simple = d / c (d converti en mètres)
+  const tempsAllerS = (distanceKm * 1000) / VITESSE_LUMIERE_M_S;
+  // Élévation et azimut géographique (nord vrai)
+  const elevationDeg = rad2deg(Math.atan2(haut, Math.hypot(est, nord)));
+  const azimutDeg = normaliser360(rad2deg(Math.atan2(est, nord)));
+
+  return { distanceKm, tempsAllerS, elevationDeg, azimutDeg };
+}
+
+/* ===================== AFFICHAGE DES RÉSULTATS ===================== */
+function mettreAJourVisualisations(resultat, position, sat) {
+  // --- Planisphère : projection équirectangulaire (x = lon, y = -lat), station + point sous-satellite ---
+  const projX = (lon) => (lon + 180) * 2;  // 720 px pour 360°
+  const projY = (lat) => (90 - lat) * 2;    // 360 px pour 180°
+  const sx = projX(position.lon);
+  const sy = projY(position.lat);
+  const satX = projX(sat.longitudeDeg); // le satellite géostationnaire est sur l'équateur
+  const satY = projY(0);
+  $("pointStation").setAttribute("cx", sx);
+  $("pointStation").setAttribute("cy", sy);
+  $("texteStation").setAttribute("x", sx);
+  $("texteStation").setAttribute("y", sy - 10);
+  $("pointSatelliteCarte").setAttribute("cx", satX);
+  $("pointSatelliteCarte").setAttribute("cy", satY);
+  $("texteSatelliteCarte").setAttribute("x", satX);
+  $("texteSatelliteCarte").setAttribute("y", satY + 18);
+  $("ligneVisee").setAttribute("x1", sx);
+  $("ligneVisee").setAttribute("y1", sy);
+  $("ligneVisee").setAttribute("x2", satX);
+  $("ligneVisee").setAttribute("y2", satY);
+
+  // --- Zone de couverture : ellipse centrée sous le satellite, symétrique haut/bas ---
+  // Largeur : gauche 1/4 / droite 3/4 -> rx = 180 px (±90° en longitude)
+  // Hauteur : 8/10 vers le haut et 8/10 vers le bas -> ry = 144 px (haut 1/10, bas 9/10)
+  const demiHauteur = 144; // px (±72°, quasiment bord à bord verticalement)
+  const demiLargeur = 180;  // px (±90° en longitude)
+  $("zoneCouverture").setAttribute("cx", satX);
+  $("zoneCouverture").setAttribute("cy", satY);
+  $("zoneCouverture").setAttribute("rx", demiLargeur);
+  $("zoneCouverture").setAttribute("ry", demiHauteur);
+  $("texteCouverture").setAttribute("x", satX);
+  $("texteCouverture").setAttribute("y", satY - 14);
+}
+
+function calculer() {
+  const position = lirePositionStation();
+  if (position) mettreAJourTranscription(position); // transcription croisée des coordonnées
+  const sat = position ? lireSatellite() : null;
+  if (!position || !sat) return;
+
+  const resultat = calculerPointage(position.lat, position.lon, sat);
+  const declinaison = parseFloat($("declinaison").value) || 0;
+  const azimutMag = normaliser360(resultat.azimutDeg + declinaison);
+
+  // Résumé de la position saisie
+  $("resumePosition").textContent =
+    `Station : ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)} — Satellite ${sat.nom} (sous-satellite ${arrondir(sat.longitudeDeg, 2)}° E)`;
+
+  const sousHorizon = resultat.elevationDeg < 0;
+  $("avertissementHorizon").classList.toggle("visible", sousHorizon);
+
+  // Cartes de résultats (vides si sous l'horizon pour éviter des valeurs fausses)
+  const val = (id, texte) => { $(id).textContent = sousHorizon ? "—" : texte; };
+  val("resDistance", `${arrondir(resultat.distanceKm, 2)} km`);
+  val("resTemps", `${arrondir(resultat.tempsAllerS * 1000, 3)} ms`);
+  val("resTempsSecondaire", `aller-retour : ${arrondir(resultat.tempsAllerS * 2000, 3)} ms · ${arrondir(resultat.tempsAllerS * 1e6, 1)} µs`);
+  val("resAzEl", `AZ ${arrondir(resultat.azimutDeg, 2)}° · EL ${arrondir(resultat.elevationDeg, 2)}°`);
+  val("resAzElSecondaire", `azimut magnétique : ${arrondir(azimutMag, 2)}°`);
+
+  if (!sousHorizon) mettreAJourVisualisations(resultat, position, sat);
+}
+
+/* Copie d'un résumé texte formaté dans le presse-papiers */
+async function copierResultats() {
+  const position = lirePositionStation();
+  const sat = position ? lireSatellite() : null;
+  if (!position || !sat) return;
+  const r = calculerPointage(position.lat, position.lon, sat);
+  const declinaison = parseFloat($("declinaison").value) || 0;
+  const lignes = [
+    `🛰️ Pointage satellite — ${sat.nom}`,
+    `Station : ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)}`,
+    `Satellite : sous-satellite ${arrondir(sat.longitudeDeg, 2)}° E, altitude ${(sat.rayonKm - RAYON_TERRE_KM).toFixed(0)} km`,
+    `Distance oblique : ${arrondir(r.distanceKm, 2)} km`,
+    r.elevationDeg < 0
+      ? "⚠️ Satellite sous l'horizon, pointage impossible depuis cette position"
+      : [
+          `Temps de transit aller simple : ${arrondir(r.tempsAllerS * 1000, 3)} ms (${arrondir(r.tempsAllerS * 1e6, 1)} µs)`,
+          `Temps de transit aller-retour : ${arrondir(r.tempsAllerS * 2000, 3)} ms`,
+          `Azimut (nord vrai) : ${arrondir(r.azimutDeg, 2)}°`,
+          `Azimut magnétique : ${arrondir(normaliser360(r.azimutDeg + declinaison), 2)}° (déclinaison ${declinaison}°)`,
+          `Élévation : ${arrondir(r.elevationDeg, 2)}°`
+        ].join("\n")
+  ];
+  const texte = lignes.join("\n");
+  try {
+    await navigator.clipboard.writeText(texte);
+    $("btnCopier").textContent = "✅ Copié !";
+  } catch {
+    // Repli si l'API presse-papiers est indisponible (contexte non sécurisé)
+    const zone = document.createElement("textarea");
+    zone.value = texte;
+    document.body.appendChild(zone);
+    zone.select();
+    document.execCommand("copy");
+    zone.remove();
+    $("btnCopier").textContent = "✅ Copié !";
+  }
+  setTimeout(() => { $("btnCopier").textContent = "📋 Copier les résultats"; }, 2000);
+}
+
+/* ===================== ONGLETS ===================== */
+document.querySelectorAll(".onglet").forEach((bouton) => {
+  bouton.addEventListener("click", () => {
+    document.querySelectorAll(".onglet").forEach((b) => b.classList.remove("actif"));
+    document.querySelectorAll(".panneau").forEach((p) => p.classList.remove("actif"));
+    bouton.classList.add("actif");
+    $("panneau-" + bouton.dataset.onglet).classList.add("actif");
+  });
+});
+
+/* ===================== ÉVÉNEMENTS DE SAISIE ===================== */
+// Bascule décimal ↔ UTM
+document.querySelectorAll('input[name="modeSaisie"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    const estUtm = radio.value === "utm" && radio.checked;
+    $("bloc-decimal").style.display = estUtm ? "none" : "block";
+    $("bloc-utm").style.display = estUtm ? "block" : "none";
+    calculer();
+  });
+});
+// Bascule décimal ↔ DMS
+$("modeDMS").addEventListener("change", () => {
+  const dms = $("modeDMS").checked;
+  $("champs-decimaux").style.display = dms ? "none" : "block";
+  $("champs-dms").style.display = dms ? "block" : "none";
+  calculer();
+});
+// Affichage des champs du satellite personnalisé
+$("choixSat").addEventListener("change", () => {
+  $("bloc-personnalise").style.display = $("choixSat").value === "personnalise" ? "block" : "none";
+  calculer();
+});
+// Recalcul automatique à chaque changement de saisie
+document.querySelectorAll("#panneau-calculateur input, #panneau-calculateur select").forEach((champ) => {
+  champ.addEventListener("input", calculer);
+  champ.addEventListener("change", calculer);
+});
+$("btnCalculer").addEventListener("click", calculer);
+$("btnCopier").addEventListener("click", copierResultats);
+
+/* Continents simplifiés pour le planisphère : polygones [longitude, latitude] en degrés */
+const CONTINENTS = [
+  [[-168,66],[-140,70],[-125,72],[-110,73],[-95,72],[-85,70],[-80,73],[-70,62],[-65,60],[-60,52],[-65,45],[-70,42],[-75,38],[-76,35],[-80,32],[-81,26],[-84,30],[-90,29],[-97,26],[-97,22],[-94,18],[-88,16],[-83,9],[-79,9],[-81,13],[-87,13],[-92,15],[-105,20],[-110,23],[-114,28],[-117,33],[-122,37],[-124,42],[-124,48],[-130,55],[-140,60],[-155,58],[-168,66]],
+  [[-45,60],[-40,65],[-32,68],[-22,70],[-20,76],[-25,80],[-35,83],[-50,82],[-58,76],[-55,70],[-52,64],[-45,60]],
+  [[-79,9],[-75,11],[-70,12],[-62,10],[-55,6],[-50,0],[-44,-3],[-35,-8],[-38,-13],[-40,-20],[-48,-26],[-53,-33],[-58,-39],[-65,-45],[-68,-52],[-72,-54],[-74,-50],[-73,-44],[-73,-37],[-71,-30],[-70,-20],[-75,-15],[-79,-8],[-81,-4],[-80,2],[-79,9]],
+  [[-6,35],[0,36],[10,37],[20,32],[32,31],[34,28],[35,23],[38,18],[43,12],[51,12],[46,2],[42,-5],[40,-12],[35,-20],[32,-28],[28,-33],[20,-35],[15,-30],[12,-18],[13,-10],[9,-2],[8,4],[4,6],[-8,5],[-13,8],[-17,15],[-16,22],[-15,28],[-10,31],[-6,35]],
+  [[-9,37],[-9,43],[-2,44],[-1,46],[-4,48],[0,50],[5,53],[8,55],[10,57],[18,56],[21,58],[24,60],[28,60],[30,62],[32,66],[40,68],[50,69],[60,70],[70,72],[80,73],[90,75],[100,77],[110,76],[120,73],[130,72],[140,72],[150,70],[160,70],[170,66],[178,65],[178,62],[170,60],[162,58],[158,52],[150,45],[142,42],[140,38],[135,34],[128,38],[122,32],[120,28],[115,23],[110,20],[108,16],[105,10],[103,6],[100,8],[98,12],[94,17],[90,22],[86,20],[82,15],[78,8],[75,10],[72,20],[66,25],[60,25],[56,26],[52,28],[48,30],[50,34],[44,36],[38,36],[35,33],[28,36],[23,36],[18,40],[12,44],[7,44],[3,42],[-2,37],[-9,37]],
+  [[114,-22],[114,-30],[116,-35],[124,-33],[130,-32],[136,-35],[140,-38],[147,-39],[150,-37],[153,-30],[153,-25],[146,-19],[142,-15],[137,-12],[135,-15],[130,-12],[126,-14],[122,-17],[118,-20],[114,-22]],
+  [[44,-16],[47,-15],[50,-16],[47,-22],[45,-25],[44,-20],[44,-16]],
+  [[-5,50],[-2,53],[-3,58],[-6,55],[-5,50]],
+  [[95,5],[100,0],[105,-5],[110,-7],[115,-8],[120,-9],[125,-9],[130,-3],[135,-4],[140,-7],[141,-8],[138,-7],[132,-4],[127,-2],[120,0],[110,1],[105,2],[100,4],[95,5]],
+  [[167,-45],[172,-42],[174,-38],[178,-38],[175,-42],[170,-46],[167,-45]]
+];
+
+/* Graticule du planisphère et tracé des continents */
+(function dessinerGraticules() {
+  const ns = "http://www.w3.org/2000/svg";
+  // Planisphère 720x360 (projection équirectangulaire) : graticule tous les 30° + continents
+  const gTerre = $("graticuleTerre");
+  for (let lon = -180; lon <= 180; lon += 30) {
+    const l = document.createElementNS(ns, "line");
+    const x = (lon + 180) * 2;
+    l.setAttribute("x1", x); l.setAttribute("y1", 0);
+    l.setAttribute("x2", x); l.setAttribute("y2", 360);
+    gTerre.appendChild(l);
+  }
+  for (let lat = -90; lat <= 90; lat += 30) {
+    const l = document.createElementNS(ns, "line");
+    const y = (90 - lat) * 2;
+    l.setAttribute("x1", 0); l.setAttribute("y1", y);
+    l.setAttribute("x2", 720); l.setAttribute("y2", y);
+    gTerre.appendChild(l);
+  }
+  const gCont = $("continents");
+  for (const continent of CONTINENTS) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", continent.map(([lon, lat], i) =>
+      `${i === 0 ? "M" : "L"} ${((lon + 180) * 2).toFixed(1)} ${((90 - lat) * 2).toFixed(1)}`).join(" ") + " Z");
+    gCont.appendChild(p);
+  }
+})();
+
+/* =====================================================================
+   MINI-JEU « SPACE CLEANER »
+   Satellite déplacé aux flèches sur des orbites autour de la Terre :
+   attraper les débris, éviter les épaves de satellites (vitesse croissante), 60 s chrono.
+   ===================================================================== */
+const jeu = {
+  canvas: $("canvasJeu"),
+  ctx: null,
+  enCours: false,
+  tempsRestant: 60,
+  score: 0,
+  record: parseInt(localStorage.getItem("spaceCleanerRecord") || "0", 10),
+  satellite: { angle: 0, rayon: 150 },   // angle (rad) et rayon de l'orbite
+  orbiteMin: 110,
+  orbiteMax: 190,
+  vitesseAngle: 0.045,
+  vitesseRayon: 1.6,
+  debris: [],
+  epaves: [],
+  etoiles: [],
+  dernierTemps: 0,
+  touches: {},
+  largeur: 720,
+  hauteur: 450,
+  captureFin: null // capture PNG de l'écran de fin de partie
+};
+
+/* Dimensionne le canvas selon la largeur disponible (écran retina géré) */
+function initialiserCanvasJeu() {
+  const c = jeu.canvas;
+  const ratio = window.devicePixelRatio || 1;
+  const largeur = c.clientWidth || 720;
+  const hauteur = largeur * (10 / 16);
+  c.width = largeur * ratio;
+  c.height = hauteur * ratio;
+  c.style.height = hauteur + "px";
+  jeu.ctx = c.getContext("2d");
+  jeu.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  jeu.largeur = largeur;
+  jeu.hauteur = hauteur;
+  // Champ d'étoiles fixe pour le décor
+  jeu.etoiles = [];
+  for (let i = 0; i < 90; i++) {
+    jeu.etoiles.push({ x: Math.random() * largeur, y: Math.random() * hauteur, r: Math.random() * 1.4 + 0.3, tw: Math.random() * Math.PI * 2 });
+  }
+}
+
+function centreCanvas() {
+  return { x: jeu.largeur / 2, y: jeu.hauteur / 2 };
+}
+
+function positionSatellite() {
+  const c = centreCanvas();
+  return { x: c.x + Math.cos(jeu.satellite.angle) * jeu.satellite.rayon, y: c.y + Math.sin(jeu.satellite.angle) * jeu.satellite.rayon };
+}
+
+function lancerPartie() {
+  jeu.enCours = true;
+  jeu.tempsRestant = 60;
+  jeu.score = 0;
+  jeu.satellite = { angle: -Math.PI / 2, rayon: 150 };
+  jeu.debris = [];
+  jeu.epaves = [];
+  for (let i = 0; i < 4; i++) spawnDebris();
+  jeu.dernierTemps = performance.now();
+  mettreAJourHud();
+  requestAnimationFrame(boucleJeu);
+}
+
+/* Fait apparaître un débris entre les orbites atteignables par le satellite */
+function spawnDebris() {
+  const c = centreCanvas();
+  const r = jeu.orbiteMin + Math.random() * (jeu.orbiteMax - jeu.orbiteMin);
+  const a = Math.random() * Math.PI * 2;
+  jeu.debris.push({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, r: 6, phase: Math.random() * Math.PI * 2 });
+}
+
+/* Fait apparaître une épave de satellite qui traverse l'écran (de plus en plus vite) */
+function spawnEpave() {
+  const cote = Math.floor(Math.random() * 4);
+  let x, y;
+  if (cote === 0) { x = -20; y = Math.random() * jeu.hauteur; }
+  else if (cote === 1) { x = jeu.largeur + 20; y = Math.random() * jeu.hauteur; }
+  else if (cote === 2) { x = Math.random() * jeu.largeur; y = -20; }
+  else { x = Math.random() * jeu.largeur; y = jeu.hauteur + 20; }
+  const c = centreCanvas();
+  const angle = Math.atan2(c.y - y, c.x - x) + (Math.random() - 0.5) * 1.2;
+  const ecoule = 60 - jeu.tempsRestant; // plus la partie avance, plus les épaves vont vite
+  const vitesse = 1.2 + Math.random() * 1.2 + ecoule * 0.09;
+  jeu.epaves.push({ x, y, vx: Math.cos(angle) * vitesse, vy: Math.sin(angle) * vitesse, r: 10 + Math.random() * 8, rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.08 });
+}
+
+function mettreAJourHud() {
+  $("hudTemps").textContent = Math.ceil(jeu.tempsRestant);
+  $("hudScore").textContent = jeu.score;
+  $("hudRecord").textContent = jeu.record;
+}
+
+function dessinerTerre(ctx) {
+  const c = centreCanvas();
+  const r = 46;
+  const grad = ctx.createRadialGradient(c.x - 14, c.y - 14, 6, c.x, c.y, r);
+  grad.addColorStop(0, "#7ec8ff");
+  grad.addColorStop(0.6, "#2f6fd0");
+  grad.addColorStop(1, "#123a7a");
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // Continents stylisés
+  ctx.fillStyle = "rgba(93, 255, 160, .55)";
+  ctx.beginPath(); ctx.ellipse(c.x - 14, c.y - 10, 12, 7, 0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(c.x + 12, c.y + 12, 9, 6, -0.4, 0, Math.PI * 2); ctx.fill();
+  // Atmosphère
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r + 6, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(125, 200, 255, .35)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function dessinerSatellite(ctx, pos) {
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+  ctx.rotate(jeu.satellite.angle + Math.PI / 2);
+  // Panneaux solaires
+  ctx.fillStyle = "#4dd0ff";
+  ctx.fillRect(-16, -3, 10, 6);
+  ctx.fillRect(6, -3, 10, 6);
+  // Corps
+  ctx.fillStyle = "#e6ecff";
+  ctx.fillRect(-4, -5, 8, 10);
+  // Antenne
+  ctx.strokeStyle = "#ffb84d";
+  ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, -11); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, -12, 2.4, 0, Math.PI * 2); ctx.fillStyle = "#ffb84d"; ctx.fill();
+  ctx.restore();
+}
+
+function dessinerDebris(ctx, d, t) {
+  const pulse = 1 + 0.25 * Math.sin(t / 200 + d.phase);
+  ctx.save();
+  ctx.translate(d.x, d.y);
+  ctx.fillStyle = "#5dffa0";
+  ctx.shadowColor = "#5dffa0";
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(0, 0, d.r * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* Dessine une épave de satellite : corps cabossé, un panneau solaire, une antenne tordue */
+function dessinerEpave(ctx, a) {
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(a.rot);
+  const s = a.r / 12; // échelle de l'épave
+  ctx.scale(s, s);
+  ctx.shadowColor = "#ff5d7a";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#8d99ae";
+  ctx.strokeStyle = "#ff5d7a";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-5, -4, 10, 8);          // corps
+  ctx.strokeRect(-5, -4, 10, 8);
+  ctx.fillStyle = "#4dd0ff";
+  ctx.fillRect(-15, -6, 8, 5);          // panneau solaire encore accroché
+  ctx.strokeRect(-15, -6, 8, 5);
+  ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(12, -7); ctx.stroke(); // antenne tordue
+  ctx.beginPath(); ctx.arc(12, -7, 2, 0, Math.PI * 2); ctx.fillStyle = "#ff5d7a"; ctx.fill();
+  ctx.restore();
+}
+
+function dessinerEtoiles(ctx, t) {
+  ctx.fillStyle = "#e6ecff";
+  jeu.etoiles.forEach((e) => {
+    ctx.globalAlpha = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(t / 600 + e.tw));
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function dessinerOrbites(ctx) {
+  const c = centreCanvas();
+  ctx.strokeStyle = "rgba(77, 208, 255, .15)";
+  ctx.setLineDash([5, 6]);
+  [jeu.orbiteMin, (jeu.orbiteMin + jeu.orbiteMax) / 2, jeu.orbiteMax].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+}
+
+function dessinerMessageFin(ctx, texte, couleur) {
+  ctx.fillStyle = "rgba(4, 6, 15, .78)";
+  ctx.fillRect(0, 0, jeu.largeur, jeu.hauteur);
+  ctx.fillStyle = couleur;
+  ctx.font = "bold 22px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  const lignes = texte.split("\n");
+  lignes.forEach((l, i) => ctx.fillText(l, jeu.largeur / 2, jeu.hauteur / 2 - 10 + i * 30));
+}
+
+/* Boucle principale du jeu (requestAnimationFrame) */
+function boucleJeu(temps) {
+  if (!jeu.enCours) return;
+  const dt = Math.min((temps - jeu.dernierTemps) / 1000, 0.05);
+  jeu.dernierTemps = temps;
+  jeu.tempsRestant -= dt;
+
+  // --- Mise à jour du satellite selon les touches ---
+  const t = jeu.touches;
+  if (t.ArrowLeft) jeu.satellite.angle -= jeu.vitesseAngle;
+  if (t.ArrowRight) jeu.satellite.angle += jeu.vitesseAngle;
+  if (t.ArrowUp) jeu.satellite.rayon = Math.max(jeu.orbiteMin, jeu.satellite.rayon - jeu.vitesseRayon);
+  if (t.ArrowDown) jeu.satellite.rayon = Math.min(jeu.orbiteMax, jeu.satellite.rayon + jeu.vitesseRayon);
+
+  // --- Apparition des épaves de satellites, de plus en plus fréquentes ---
+  if (Math.random() < dt * (0.45 + (60 - jeu.tempsRestant) * 0.035)) spawnEpave();
+
+  const posSat = positionSatellite();
+
+  // --- Déplacement des épaves + collision = fin de partie ---
+  for (let i = jeu.epaves.length - 1; i >= 0; i--) {
+    const a = jeu.epaves[i];
+    a.x += a.vx; a.y += a.vy; a.rot += a.vrot;
+    if (a.x < -40 || a.x > jeu.largeur + 40 || a.y < -40 || a.y > jeu.hauteur + 40) {
+      jeu.epaves.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(a.x - posSat.x, a.y - posSat.y) < a.r + 10) {
+      finirPartie(false, "🛰️💥 Houston, on a un problème...\nUne épave de satellite a percuté le satellite !");
+      return;
+    }
+  }
+
+  // --- Ramassage des débris ---
+  for (let i = jeu.debris.length - 1; i >= 0; i--) {
+    const d = jeu.debris[i];
+    if (Math.hypot(d.x - posSat.x, d.y - posSat.y) < d.r + 12) {
+      jeu.debris.splice(i, 1);
+      jeu.score++;
+      spawnDebris();
+      mettreAJourHud();
+    }
+  }
+
+  // --- Fin de partie au temps écoulé ---
+  if (jeu.tempsRestant <= 0) {
+    const gagne = jeu.score >= 10;
+    finirPartie(gagne, gagne
+      ? `✨ Le vide spatial est propre grâce à toi !\nScore : ${jeu.score} débris en 60 s`
+      : `🛰️💥 Houston, on a un problème...\nSeulement ${jeu.score} débris ramassés — réessaie !`);
+    return;
+  }
+
+  // --- Rendu de la scène ---
+  const ctx = jeu.ctx;
+  ctx.clearRect(0, 0, jeu.largeur, jeu.hauteur);
+  dessinerEtoiles(ctx, temps);
+  dessinerOrbites(ctx);
+  dessinerTerre(ctx);
+  jeu.debris.forEach((d) => dessinerDebris(ctx, d, temps));
+  jeu.epaves.forEach((a) => dessinerEpave(ctx, a));
+  dessinerSatellite(ctx, posSat);
+
+  requestAnimationFrame(boucleJeu);
+}
+
+function finirPartie(gagne, message) {
+  jeu.enCours = false;
+  // Meilleur score sauvegardé en localStorage
+  if (jeu.score > jeu.record) {
+    jeu.record = jeu.score;
+    localStorage.setItem("spaceCleanerRecord", String(jeu.record));
+  }
+  mettreAJourHud();
+  dessinerMessageFin(jeu.ctx, message, gagne ? "#5dffa0" : "#ff5d7a");
+  // Capture de l'écran de fin de partie en PNG : affiché et téléchargeable comme carte image
+  jeu.captureFin = jeu.canvas.toDataURL("image/png");
+  $("apercuCarte").src = jeu.captureFin;
+  $("apercuCarte").style.display = "block";
+  $("lienCarte").href = jeu.captureFin;
+  $("lienCarte").style.display = "inline-block";
+  $("btnJouer").textContent = "▶ Rejouer";
+}
+
+/* --- Contrôles clavier --- */
+window.addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+    jeu.touches[e.key] = true;
+    if ($("panneau-jeu").classList.contains("actif")) e.preventDefault();
+  }
+});
+window.addEventListener("keyup", (e) => { jeu.touches[e.key] = false; });
+
+/* --- Contrôles tactiles (boutons à l'écran) --- */
+document.querySelectorAll("#controlesTactiles button").forEach((bouton) => {
+  const touche = bouton.dataset.touche;
+  const presser = (e) => { e.preventDefault(); jeu.touches[touche] = true; };
+  const relacher = (e) => { e.preventDefault(); jeu.touches[touche] = false; };
+  bouton.addEventListener("pointerdown", presser);
+  bouton.addEventListener("pointerup", relacher);
+  bouton.addEventListener("pointerleave", relacher);
+  bouton.addEventListener("pointercancel", relacher);
+});
+
+$("btnJouer").addEventListener("click", lancerPartie);
+
+/* Envoie le résultat par mail sous forme de carte texte, via un lien mailto: (client mail local, aucun réseau) */
+function envoyerParMail() {
+  const nom = $("nomJoueur").value.trim() || "Joueur anonyme";
+  const date = new Date().toLocaleString("fr-FR");
+  // Résultats du pointage courants, si la saisie station est valide
+  const position = lirePositionStation();
+  const sat = position ? lireSatellite() : null;
+  let pointage = "Pointage indisponible (saisie station invalide).";
+  if (position && sat) {
+    const r = calculerPointage(position.lat, position.lon, sat);
+    pointage = r.elevationDeg < 0
+      ? "Satellite sous l'horizon, pointage impossible depuis cette position."
+      : `Station ${formaterDeg(position.lat)} , ${formaterDeg(position.lon)} -> ${sat.nom} (sous-satellite ${arrondir(sat.longitudeDeg, 2)}° E)\nTT aller simple : ${arrondir(r.tempsAllerS * 1000, 3)} ms (${arrondir(r.tempsAllerS * 1e6, 1)} µs) — aller-retour : ${arrondir(r.tempsAllerS * 2000, 3)} ms\nAZ ${arrondir(r.azimutDeg, 2)}° nord vrai · EL ${arrondir(r.elevationDeg, 2)}° · distance ${arrondir(r.distanceKm, 2)} km`;
+  }
+  const carte = [
+    "--------------------------------------------------",
+    "  CALCULATRICE SPATIALE — CARTE DE RÉSULTAT",
+    "--------------------------------------------------",
+    `  Joueur : ${nom}`,
+    `  Date   : ${date}`,
+    `  Score  : ${jeu.score} débris ramassés en 60 s`,
+    `  Record : ${jeu.record}`,
+    "",
+    "  Pointage :",
+    ...pointage.split("\n").map((l) => "  " + l),
+    "--------------------------------------------------",
+    "  Carte générée hors ligne (fichier autonome).",
+    "  Image de fin de partie : à joindre en PNG (bouton 💾),",
+    "  un lien mailto ne peut pas embarquer de pièce jointe."
+  ].join("\n");
+  const sujet = encodeURIComponent(`Résultat Space Cleaner — ${nom} — ${jeu.score} débris`);
+  const corps = encodeURIComponent(carte);
+  window.location.href = `mailto:?subject=${sujet}&body=${corps}`;
+}
+$("btnMail").addEventListener("click", envoyerParMail);
+window.addEventListener("resize", () => { if (!jeu.enCours) initialiserCanvasJeu(); });
+
+/* ===================== INITIALISATION ===================== */
+initialiserCanvasJeu();
+mettreAJourHud();
+calculer();
+</script>
 </body>
 </html>
