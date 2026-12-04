@@ -71,8 +71,16 @@
     background: var(--fond-carte-2); color: var(--accent);
     border-bottom-color: var(--fond-carte-2); font-weight: 600;
   }
-  .panneau { display: none; max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
-  .panneau.actif { display: block; }
+  /* Sans JavaScript (body sans .js) : tout le contenu reste visible en mode statique */
+  .panneau { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  body.js .panneau { display: none; }
+  body.js .panneau.actif { display: block; }
+  body:not(.js) .onglets { display: none; }
+  .avis-noscript {
+    max-width: 1100px; margin: 14px auto 0; padding: 10px 16px;
+    background: #3d2a08; border: 1px solid var(--accent-2); border-radius: 10px;
+    color: #ffe1b0; font-size: .92rem;
+  }
 
   /* ============ Mise en page calculateur ============ */
   .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -206,6 +214,10 @@
 </style>
 </head>
 <body>
+<noscript>
+  <style>.bouton-js, #canvasJeu, #controlesTactiles { display: none !important; }</style>
+  <div class="avis-noscript">⚠️ <b>JavaScript est désactivé</b> sur ce navigateur : la page s'affiche en mode statique (exemple pré-rempli : Paris → SYR 4A). Activez JavaScript pour le calcul en direct, la carte interactive et le mini-jeu.</div>
+</noscript>
 
 <header class="banniere">
   <div class="banniere-texte">
@@ -292,9 +304,9 @@
 
       <div class="transcription" id="blocTranscription">
         <h3>🔄 Transcription de la position</h3>
-        <p id="transcrDec">Décimale (WGS84) : —</p>
-        <p id="transcrDMS">DMS : —</p>
-        <p id="transcrUTM">UTM : —</p>
+        <p id="transcrDec">Décimale (WGS84) : 48.8566° E , 2.3522° E</p>
+        <p id="transcrDMS">DMS : 48° 51' 23.76" N , 2° 21' 7.92" E</p>
+        <p id="transcrUTM">UTM : zone 31U — E 452482.5 m, N 5411717.2 m (hémisphère Nord)</p>
       </div>
 
       <div class="message-erreur" id="messageErreur"></div>
@@ -327,8 +339,8 @@
       </label>
 
       <div class="boutons">
-        <button class="action" id="btnCalculer">🚀 Calculer</button>
-        <button class="secondaire" id="btnCopier">📋 Copier les résultats</button>
+        <button class="action bouton-js" id="btnCalculer">🚀 Calculer</button>
+        <button class="secondaire bouton-js" id="btnCopier">📋 Copier les résultats</button>
       </div>
       <div class="avertissement" id="avertissementHorizon">
         ⚠️ Satellite sous l'horizon, pointage impossible depuis cette position
@@ -339,11 +351,11 @@
   <!-- Résultats -->
   <section class="carte" style="margin-top:18px">
     <h2>📊 Résultats du pointage</h2>
-    <p id="resumePosition" class="legende-visu">Station : —</p>
+    <p id="resumePosition" class="legende-visu">Station : 48.8566° E , 2.3522° E — Satellite SYR 4A (sous-satellite 45.5° E)</p>
     <div class="resultats" id="cartesResultats">
-      <div class="carte-resultat"><div class="icone">📏</div><div class="valeur" id="resDistance">—</div><div class="etiquette">Distance oblique</div></div>
-      <div class="carte-resultat"><div class="icone">⏱️</div><div class="valeur" id="resTemps">—</div><div class="valeur secondaire" id="resTempsSecondaire">—</div><div class="etiquette">Temps de transit (aller)</div></div>
-      <div class="carte-resultat"><div class="icone">🧭</div><div class="valeur" id="resAzEl">—</div><div class="valeur secondaire" id="resAzElSecondaire">—</div><div class="etiquette">Azimut / Élévation</div></div>
+      <div class="carte-resultat"><div class="icone">📏</div><div class="valeur" id="resDistance">39500.71 km</div><div class="etiquette">Distance oblique</div></div>
+      <div class="carte-resultat"><div class="icone">⏱️</div><div class="valeur" id="resTemps">131.76 ms</div><div class="valeur secondaire" id="resTempsSecondaire">aller-retour : 263.52 ms · 131760.2 µs</div><div class="etiquette">Temps de transit (aller)</div></div>
+      <div class="carte-resultat"><div class="icone">🧭</div><div class="valeur" id="resAzEl">AZ 128.78° · EL 20.54°</div><div class="valeur secondaire" id="resAzElSecondaire">azimut magnétique : 128.78°</div><div class="etiquette">Azimut / Élévation</div></div>
     </div>
 
     <div class="visualisations">
@@ -360,15 +372,15 @@
               <stop offset="100%" stop-color="#4dd0ff" stop-opacity="0.24"/>
             </radialGradient>
           </defs>
-          <ellipse id="zoneCouverture" cx="360" cy="180" rx="180" ry="144" fill="url(#degradeCouverture)" stroke="#4dd0ff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 4"/>
-          <text id="texteCouverture" x="360" y="166" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.85">zone de couverture du satellite (élévation ≥ 0°)</text>
+          <ellipse id="zoneCouverture" cx="451" cy="180" rx="180" ry="144" fill="url(#degradeCouverture)" stroke="#4dd0ff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text id="texteCouverture" x="451" y="166" font-size="10" fill="#4dd0ff" text-anchor="middle" opacity="0.85">zone de couverture du satellite (élévation ≥ 0°)</text>
           <line x1="0" y1="180" x2="720" y2="180" stroke="#4dd0ff" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="714" y="173" font-size="11" fill="#4dd0ff" text-anchor="end">orbite géostationnaire (équateur)</text>
-          <line id="ligneVisee" x1="360" y1="180" x2="360" y2="180" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
-          <circle id="pointStation" cx="360" cy="180" r="5" fill="#ff5d7a"/>
-          <text id="texteStation" x="360" y="168" font-size="11" fill="#ff5d7a" text-anchor="middle">station</text>
-          <circle id="pointSatelliteCarte" cx="360" cy="180" r="6" fill="#ffb84d"/>
-          <text id="texteSatelliteCarte" x="360" y="197" font-size="11" fill="#ffb84d" text-anchor="middle">🛰</text>
+          <line id="ligneVisee" x1="364.7044" y1="82.2868" x2="451" y2="180" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <circle id="pointStation" cx="364.7044" cy="82.2868" r="5" fill="#ff5d7a"/>
+          <text id="texteStation" x="364.7044" y="72.2868" font-size="11" fill="#ff5d7a" text-anchor="middle">station</text>
+          <circle id="pointSatelliteCarte" cx="451" cy="180" r="6" fill="#ffb84d"/>
+          <text id="texteSatelliteCarte" x="451" y="197" font-size="11" fill="#ffb84d" text-anchor="middle">🛰</text>
           <text x="8" y="352" font-size="10" fill="#9aa7d4">Cliquer-glisser sur la carte pour déplacer la station</text>
         </svg>
       </div>
@@ -389,15 +401,16 @@
       <span>🏆 Meilleur score : <b id="hudRecord">0</b></span>
     </div>
     <canvas id="canvasJeu" width="720" height="450"></canvas>
+    <noscript><p class="avis-noscript">Le mini-jeu Space Cleaner nécessite JavaScript (désactivé sur ce navigateur).</p></noscript>
     <div class="boutons" style="justify-content:center">
-      <button class="action" id="btnJouer">▶ Lancer une partie</button>
-      <button class="secondaire" id="btnPleinEcran">⛶ Plein écran</button>
+      <button class="action bouton-js" id="btnJouer">▶ Lancer une partie</button>
+      <button class="secondaire bouton-js" id="btnPleinEcran">⛶ Plein écran</button>
     </div>
     <div class="ligne-champs" style="max-width:480px;margin:14px auto 0">
       <label class="champ">Votre nom (pour la carte de résultat)
         <input type="text" id="nomJoueur" maxlength="40" placeholder="Ex. : Capitaine Haddock">
       </label>
-      <button class="secondaire" id="btnMail" style="align-self:flex-end">📧 Envoyer le résultat par mail</button>
+      <button class="secondaire bouton-js" id="btnMail" style="align-self:flex-end">📧 Envoyer le résultat par mail</button>
     </div>
     <p class="aide-jeu" id="msgNom" style="display:none;color:var(--danger)">⚠️ Entrez votre nom avant de lancer la partie.</p>
     <div style="margin-top:12px">
@@ -433,6 +446,9 @@ if (!Math.hypot) { Math.hypot = function (x, y) { return Math.sqrt(x * x + y * y
 if (!Number.isNaN) { Number.isNaN = function (v) { return typeof v === "number" && v !== v; }; }
 if (!Object.is) { Object.is = function (a, b) { if (a === b) { return a !== 0 || 1 / a === 1 / b; } return a !== a && b !== b; }; }
 if (!Array.prototype.includes) { Array.prototype.includes = function (v) { return this.indexOf(v) !== -1; }; }
+
+/* Le script tourne : mode interactif (les onglets ne s affichent qu avec .js) */
+document.body.className += " js";
 
 /* requestAnimationFrame (IE10+) avec repli setTimeout */
 var demanderAnimation = window.requestAnimationFrame || function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
